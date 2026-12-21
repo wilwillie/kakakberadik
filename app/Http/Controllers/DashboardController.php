@@ -1,0 +1,157 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\MemberFact;
+use App\Models\Post;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+class DashboardController extends Controller
+{
+    public function index()
+    {
+        return view('dashboard', ['member' => auth()->user(), 'facts' => auth()->user()->facts, 'posts' => auth()->user()->posts]);
+    }
+
+    public function posts()
+    {
+        return view('dashboard.posts', [
+            'member' => auth()->user(),
+            'posts' => auth()->user()->posts,
+        ]);
+    }
+
+    private function image(Request $request, string $key, int $max, bool $required = true)
+    {
+        $request->validate([
+            $key => [
+                $required ? 'required' : 'nullable',
+                'file',
+                'image',
+                'mimes:jpeg,jpg,png,webp',
+                "max:$max",
+            ],
+        ], ["$key.image" => 'File harus berupa gambar.']);
+
+        if (! $request->hasFile($key)) {
+            return null;
+        }
+
+        $file = $request->file($key);
+        $name = 'members/'.auth()->id().'/'.Str::uuid().'.'.$file->extension();
+        Storage::disk('media')->put($name, file_get_contents($file->getRealPath()), 'public');
+
+        return $name;
+    }
+
+    public function photo(Request $request)
+    {
+        $member = auth()->user();
+        $path = $this->image($request, 'photo', 2048);
+        if ($member->photo_path) {
+            Storage::disk('media')->delete($member->photo_path);
+        }$member->update(['photo_path' => $path]);
+
+        return back()->with('success', 'Foto profil sudah diperbarui.')
+            ->with('success_action', 'profile-photo');
+    }
+
+    public function deletePhoto()
+    {
+        $member = auth()->user();
+        if ($member->photo_path) {
+            Storage::disk('media')->delete($member->photo_path);
+        }$member->update(['photo_path' => null]);
+
+        return back()->with('success', 'Foto profil dihapus.')
+            ->with('success_action', 'profile-photo');
+    }
+
+    public function fact(Request $request)
+    {
+        $data = $request->validate(['label' => 'required|string|max:40', 'value' => 'required|string|max:300']);
+        $count = auth()->user()->facts()->count();
+        abort_if($count >= 20, 422, 'Batas info sudah mencapai 20.');
+        auth()->user()->facts()->create($data + ['position' => $count]);
+
+        return back()->with('success', 'Info ditambahkan.')
+            ->with('success_action', 'fact');
+    }
+
+    public function updateFact(Request $request, MemberFact $fact)
+    {
+        abort_unless($fact->member_id === auth()->id(), 403);
+
+        $data = $request->validate([
+            'label' => 'required|string|max:40',
+            'value' => 'required|string|max:300',
+        ]);
+
+        $fact->update($data);
+
+        return back()->with('success', 'Info berhasil diperbarui.')
+            ->with('success_action', 'fact-update');
+    }
+
+    public function deleteFact(MemberFact $fact)
+    {
+        abort_unless($fact->member_id === auth()->id(), 403);
+        $fact->delete();
+
+        return back()->with('success', 'Info dihapus.')
+            ->with('success_action', 'fact');
+    }
+
+    public function post(Request $request)
+    {
+        $data = $request->validate(['caption' => 'nullable|string|max:280']);
+        $data['image_path'] = $this->image($request, 'image', 2048);
+        auth()->user()->posts()->create($data);
+
+        return back()->with('success', 'Postingan diunggah.')
+            ->with('success_action', 'post-upload');
+    }
+
+    public function updatePost(Request $request, Post $post)
+    {
+        abort_unless($post->member_id === auth()->id(), 403);
+
+        $data = $request->validate(['caption' => 'nullable|string|max:280']);
+        $newImage = $this->image($request, 'image', 2048, false);
+
+        if ($newImage) {
+            Storage::disk('media')->delete($post->image_path);
+            $data['image_path'] = $newImage;
+        }
+
+        $post->update($data);
+
+        return back()->with('success', 'Postingan berhasil diperbarui.')
+            ->with('success_action', 'post-update');
+    }
+
+    public function deletePost(Post $post)
+    {
+        abort_unless($post->member_id === auth()->id(), 403);
+        Storage::disk('media')->delete($post->image_path);
+        $post->delete();
+
+        return back()->with('success', 'Postingan dihapus.')
+            ->with('success_action', 'post-upload');
+    }
+
+    public function password(Request $request)
+    {
+        $data = $request->validate(['current_password' => 'required', 'password' => 'required|string|min:8|confirmed'], ['password.min' => 'Password baru minimal 8 karakter.', 'password.confirmed' => 'Konfirmasi password tidak sama.']);
+        if (! Hash::check($data['current_password'], auth()->user()->password)) {
+            return back()->withErrors(['current_password' => 'Password lama salah.']);
+        }auth()->user()->update(['password' => Hash::make($data['password'])]);
+        $request->session()->regenerate();
+
+        return back()->with('success', 'Password sudah diganti.')
+            ->with('success_action', 'password');
+    }
+}

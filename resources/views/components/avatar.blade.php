@@ -1,0 +1,1 @@
+@if($member->photo_path)<img class="avatar {{ $class ?? '' }}" src="{{ Storage::disk('media')->url($member->photo_path) }}" alt="Foto {{ $member->full_name }}">@else<div class="avatar avatar-placeholder {{ $class ?? '' }}" aria-label="Inisial {{ $member->full_name }}">{{ collect(explode(' ', $member->full_name))->map(fn($word)=>substr($word,0,1))->take(2)->join('') }}</div>@endif

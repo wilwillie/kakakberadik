@@ -1,0 +1,4 @@
+{
+  "services": { "app": { "runtime": "container", "root": ".", "framework": "container" } },
+  "rewrites": [{ "source": "/(.*)", "destination": { "service": "app" } }]
+}
