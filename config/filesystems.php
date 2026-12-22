@@ -49,7 +49,9 @@ return [
 
         'media' => [
             'driver' => env('MEDIA_DISK', 'local'),
-            'root' => storage_path('app/public'),
+            'root' => env('MEDIA_DISK', 'local') === 'local'
+                ? storage_path('app/public')
+                : '',
             'url' => env('MEDIA_PUBLIC_URL', env('APP_URL').'/storage'),
             'visibility' => 'public',
             'key' => env('MEDIA_S3_KEY', env('AWS_ACCESS_KEY_ID')),

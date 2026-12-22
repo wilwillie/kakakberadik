@@ -63,7 +63,7 @@
                         <div class="post-management-content">
                             <div class="post-management-heading">
                                 <p class="muted">
-                                    {{ $post->created_at->locale('id')->translatedFormat('l, d F Y') }}
+                                    {{ $post->created_at->timezone(config('app.timezone'))->locale('id')->translatedFormat('l, d F Y') }}
                                 </p>
 
                                 <div class="post-actions">

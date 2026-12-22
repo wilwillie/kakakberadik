@@ -47,9 +47,9 @@
                             @endif
 
                             <p class="muted">
-                                {{ $post->created_at->locale('id')->translatedFormat('l, d F Y') }}
+                                {{ $post->created_at->timezone(config('app.timezone'))->locale('id')->translatedFormat('l, d F Y') }}
                                 ·
-                                {{ $post->created_at->timezone('Asia/Jakarta')->format('H.i') }} WIB
+                                {{ $post->created_at->timezone(config('app.timezone'))->format('H.i') }} WIB
                             </p>
                         </div>
                     </article>
