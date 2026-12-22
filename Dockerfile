@@ -16,5 +16,5 @@ COPY . .
 COPY --from=frontend /app/public/build public/build
 RUN composer dump-autoload --optimize
 RUN php artisan event:cache && php artisan view:cache
-COPY Caddyfile /etc/caddy/Caddyfile
+COPY Caddyfile /etc/frankenphp/Caddyfile
 EXPOSE 8080
