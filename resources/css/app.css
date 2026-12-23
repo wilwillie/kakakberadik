@@ -365,6 +365,7 @@ body{background:transparent}body:before{content:"";position:fixed;inset:0;z-inde
     dialog.post-preview-dialog::backdrop{background:transparent!important;opacity:1!important;backdrop-filter:none!important}
     .post-preview-shell{position:relative!important;z-index:1!important}
     .cm-sheet{position:fixed!important;inset:auto 0 0!important;z-index:2!important;display:grid!important;grid-template-rows:auto minmax(0,1fr) auto!important;overflow:hidden!important;background:#171a1e!important;color:#fff!important;will-change:height,transform!important;transition:height .32s cubic-bezier(.2,.8,.2,1),transform .32s cubic-bezier(.2,.8,.2,1)!important;color-scheme:dark}
+    .cm-sheet.is-closed{visibility:hidden!important;transform:translate3d(0,100%,0)!important;transition:height .32s cubic-bezier(.2,.8,.2,1),transform .32s cubic-bezier(.2,.8,.2,1),visibility 0s linear .32s!important}
     .cm-sheet.is-dragging{transition:none!important}
     .cm-handle{width:36px!important;height:4px!important;border-radius:999px!important;background:rgba(255,255,255,.55)!important;justify-self:center!important;margin:10px auto 6px!important;flex:none!important}
     .cm-list{min-height:0!important;overscroll-behavior:contain!important}

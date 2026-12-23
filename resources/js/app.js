@@ -337,6 +337,7 @@ document.querySelectorAll('[data-post-preview], [data-post-comments]').forEach((
 
         const dialog = document.getElementById(trigger.dataset.postPreview || trigger.dataset.postComments);
         if (!dialog) return;
+        dialog._lastTrigger = trigger;
         dialog.classList.remove('is-closing');
         if (window.matchMedia('(max-width: 650px)').matches) {
             dialog.setAttribute('open', '');
@@ -353,7 +354,7 @@ document.querySelectorAll('[data-post-preview], [data-post-comments]').forEach((
         }
         window.requestAnimationFrame(() => {
             dialog.classList.add('is-visible');
-            if (window.matchMedia('(max-width: 650px)').matches) dialog._snapSheet?.('half');
+            if (window.matchMedia('(max-width: 650px)').matches) dialog._openSheet?.();
         });
     });
 });
@@ -375,6 +376,7 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
 
     if (panel && list) {
         panel.classList.add('cm-sheet');
+        panel.classList.add('is-closed');
         list.classList.add('cm-list');
         const handle = document.createElement('div');
         handle.className = 'cm-handle';
@@ -409,9 +411,16 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
             panel.classList.remove('is-dragging');
             const target = { closed: 0, half: halfHeight, full: fullHeight }[next];
             renderSheet(target);
-            if (next === 'closed') closeDialog();
+            if (next === 'closed') closeSheet();
         };
         dialog._snapSheet = snapSheet;
+        dialog._openSheet = () => {
+            measureSheet();
+            panel.classList.remove('is-closed', 'is-closing', 'is-dragging');
+            renderSheet(0);
+            void panel.offsetHeight;
+            requestAnimationFrame(() => requestAnimationFrame(() => snapSheet('half')));
+        };
         measureSheet();
         if (window.matchMedia('(max-width: 650px)').matches) renderSheet(0);
 
@@ -425,6 +434,7 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
             gesture = {
                 y0: y,
                 p0: visible,
+                startState: sheetState,
                 mode: null,
                 inList: Boolean(event.target.closest('.cm-list')),
                 samples: [[performance.now(), y]],
@@ -463,10 +473,17 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
             const first = gesture.samples[0];
             const last = gesture.samples[gesture.samples.length - 1];
             const velocity = (last[1] - first[1]) / Math.max(1, last[0] - first[0]);
-            const projected = visible - velocity * 200;
-            const targets = { closed: 0, half: halfHeight, full: fullHeight };
-            const next = Object.keys(targets).sort((a, b) =>
-                Math.abs(targets[a] - projected) - Math.abs(targets[b] - projected))[0];
+            const dragged = last[1] - gesture.y0;
+            let next = gesture.startState;
+            if (gesture.startState === 'half') {
+                if (dragged > 60 || velocity > 0.5) next = 'closed';
+                else if (dragged < -40 || velocity < -0.5) next = 'full';
+                else next = 'half';
+            } else if (gesture.startState === 'full') {
+                if (velocity > 1.4) next = 'closed';
+                else if (dragged > 80 || velocity > 0.5) next = 'half';
+                else next = 'full';
+            }
             gesture = null;
             snapSheet(next);
         };
@@ -488,28 +505,41 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
         });
     }
 
+    const finishClose = () => {
+        panel?.classList.add('is-closed');
+        if (dialog.open) dialog.close();
+        unlockPageScroll();
+        dialog._lastTrigger?.focus?.();
+    };
+    const closeSheet = () => {
+        if (!window.matchMedia('(max-width: 650px)').matches || !panel) {
+            dialog.close();
+            return;
+        }
+        window.clearTimeout(closeTimer);
+        sheetState = 'closed';
+        panel.dataset.state = 'closed';
+        panel.classList.remove('is-closed', 'is-dragging');
+        renderSheet(0);
+        let done = false;
+        const end = () => {
+            if (done) return;
+            done = true;
+            panel.removeEventListener('transitionend', onEnd);
+            finishClose();
+        };
+        const onEnd = (event) => {
+            if (event.propertyName === 'transform') end();
+        };
+        panel.addEventListener('transitionend', onEnd);
+        closeTimer = window.setTimeout(end, 400);
+    };
     const closeDialog = () => {
         if (!window.matchMedia('(max-width: 650px)').matches) {
             dialog.close();
             return;
         }
-
-        window.clearTimeout(closeTimer);
-        if (panel && dialog._snapSheet && sheetState !== 'closed') {
-            sheetState = 'closed';
-            panel.dataset.state = 'closed';
-        }
-        dialog.classList.remove('is-visible');
-        dialog.classList.add('is-closing');
-        document.documentElement.classList.remove('mobile-comments-open');
-        document.body.classList.remove('mobile-comments-open');
-        unlockPageScroll();
-        closeTimer = window.setTimeout(() => {
-            if (dialog.open) dialog.close();
-            dialog.classList.remove('is-closing', 'comments-open');
-            document.documentElement.classList.remove('mobile-comments-open');
-            document.body.classList.remove('mobile-comments-open');
-        }, 450);
+        closeSheet();
     };
 
     dialog.addEventListener('close', () => {
@@ -518,6 +548,8 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
         document.documentElement.classList.remove('mobile-comments-open');
         document.body.classList.remove('mobile-comments-open');
         unlockPageScroll();
+        panel?.classList.add('is-closed');
+        dialog._lastTrigger?.focus?.();
     });
 
     dialog.querySelector('.post-preview-close')?.addEventListener('click', closeDialog);
