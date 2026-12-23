@@ -340,6 +340,7 @@ document.querySelectorAll('[data-post-preview], [data-post-comments]').forEach((
         dialog._lastTrigger = trigger;
         dialog.classList.remove('is-closing');
         if (window.matchMedia('(max-width: 650px)').matches) {
+            dialog._teleportMobileOverlay?.();
             dialog.setAttribute('open', '');
         } else if (typeof dialog.showModal === 'function') {
             dialog.showModal();
@@ -414,6 +415,12 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
             if (next === 'closed') closeSheet();
         };
         dialog._snapSheet = snapSheet;
+        dialog._teleportMobileOverlay = () => {
+            if (!window.matchMedia('(max-width: 650px)').matches || panel.dataset.teleported === 'true') return;
+            document.body.append(scrim);
+            document.body.append(panel);
+            panel.dataset.teleported = 'true';
+        };
         dialog._renderSheet = renderSheet;
         dialog._openSheet = () => {
             measureSheet();
