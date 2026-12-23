@@ -17,4 +17,9 @@ class Post extends Model
     {
         return $this->hasMany(Comment::class)->latest();
     }
+
+    public function rootComments()
+    {
+        return $this->hasMany(Comment::class)->whereNull('parent_id')->latest();
+    }
 }

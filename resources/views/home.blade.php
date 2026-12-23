@@ -99,17 +99,8 @@
                                 </div>
 
                                 <div class="post-comments-list">
-                                    @forelse ($post->comments as $comment)
-                                        <div class="comment-item">
-                                            <a class="comment-user-link" href="{{ route('profile', $comment->member->nickname) }}"><x-avatar :member="$comment->member" class="comment-avatar" /></a>
-                                            <div>
-                                                <p>
-                                                    <a class="comment-user-link" href="{{ route('profile', $comment->member->nickname) }}"><strong>{{ $comment->member->nickname }}</strong></a>
-                                                    {{ $comment->body }}
-                                                </p>
-                                                <x-relative-time :datetime="$comment->created_at" class="comment-time" />
-                                            </div>
-                                        </div>
+                                    @forelse ($post->rootComments as $comment)
+                                        <x-comment-item :comment="$comment" :valid-nicknames="$validNicknames" />
                                     @empty
                                         <p class="muted">Belum ada komentar.</p>
                                     @endforelse

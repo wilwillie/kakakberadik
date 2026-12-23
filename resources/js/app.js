@@ -117,10 +117,31 @@ document.querySelectorAll('form').forEach((form) => {
     }, true);
 });
 
+const removeReplyMention = (form) => {
+    const input = form.querySelector('input[name="body"]');
+    const nickname = form._replyTo?.nickname;
+    if (!input || !nickname) return;
+
+    const escapedNickname = nickname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    input.value = input.value.replace(new RegExp(`^\\s*@${escapedNickname}\\s*`, 'i'), '');
+};
+
 document.querySelectorAll('.comment-form').forEach((form) => {
     const input = form.querySelector('input[name="body"]');
     const button = form.querySelector('button[type="submit"]');
     const list = form.closest('.post-comments-panel')?.querySelector('.post-comments-list');
+    let replyTo = null;
+    const replyBanner = document.createElement('div');
+    replyBanner.className = 'reply-mode-banner';
+    replyBanner.setAttribute('role', 'status');
+    replyBanner.hidden = true;
+    form.parentElement?.insertBefore(replyBanner, form);
+    const cancelReply = () => {
+        removeReplyMention(form);
+        replyTo = null;
+        form._replyTo = null;
+        replyBanner.hidden = true;
+    };
 
     const startCommentLoading = () => {
         if (!input || !button || !input.value.trim() || form.classList.contains('is-loading')) return false;
@@ -138,6 +159,7 @@ document.querySelectorAll('.comment-form').forEach((form) => {
 
         const requestData = new FormData(form);
         requestData.set('body', input.value.trim());
+        requestData.set('parent_id', form._replyTo?.rootId || replyTo?.rootId || '');
         const controller = new AbortController();
         const timeout = window.setTimeout(() => controller.abort(), 10000);
         let succeeded = false;
@@ -198,6 +220,51 @@ document.querySelectorAll('.comment-form').forEach((form) => {
             profileLink.append(avatar);
             item.append(profileLink, content);
             list.prepend(item);
+            if (data.html) {
+                item.remove();
+                const parentId = requestData.get('parent_id');
+                const panel = form.closest('.post-comments-panel');
+                let replyList = parentId
+                    ? panel?.querySelector(`#replies-${data.root_id}`)
+                    : null;
+                let parentItem = null;
+
+                // Create the thread container when this is the first reply on any screen size.
+                if (parentId) {
+                    parentItem = panel?.querySelector(`[data-comment-id="${data.root_id}"]`);
+                    if (parentItem) {
+                        if (!replyList) {
+                            replyList = document.createElement('div');
+                            replyList.id = `replies-${data.root_id}`;
+                            replyList.className = 'comment-replies';
+                            parentItem.insertAdjacentElement('afterend', replyList);
+                        }
+
+                        let replyToggle = panel.querySelector(
+                            `.comment-toggle[aria-controls="replies-${data.root_id}"]`,
+                        );
+                        if (!replyToggle) {
+                            replyToggle = document.createElement('button');
+                            replyToggle.type = 'button';
+                            replyToggle.className = 'comment-toggle';
+                            replyToggle.setAttribute('aria-expanded', 'true');
+                            replyToggle.setAttribute('aria-controls', replyList.id);
+                            replyToggle.innerHTML = '<span class="comment-toggle-line"></span><span> Sembunyikan balasan</span>';
+                            replyList.insertAdjacentElement('beforebegin', replyToggle);
+                        } else {
+                            replyToggle.setAttribute('aria-expanded', 'true');
+                            replyToggle.querySelector('span:last-child').textContent = ' Sembunyikan balasan';
+                        }
+                    }
+                }
+
+                if (replyList) {
+                    replyList.insertAdjacentHTML('beforeend', data.html);
+                    replyList.hidden = false;
+                } else {
+                    list.insertAdjacentHTML('afterbegin', data.html);
+                }
+            }
             const dialog = form.closest('.post-preview-dialog');
             const panel = form.closest('.post-comments-panel');
             const dialogId = dialog?.id || panel?.dataset.dialogId;
@@ -212,6 +279,7 @@ document.querySelectorAll('.comment-form').forEach((form) => {
             if (cardCount) cardCount.textContent = String(nextCount);
             if (summaryCount) summaryCount.textContent = String(nextCount);
             input.value = '';
+            cancelReply();
             refreshRelativeTimes();
             succeeded = true;
             button.classList.add('comment-success');
@@ -232,6 +300,58 @@ document.querySelectorAll('.comment-form').forEach((form) => {
                 : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>';
         }
     });
+
+    form.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && replyTo) {
+            event.preventDefault();
+            cancelReply();
+        }
+    });
+});
+
+document.addEventListener('click', (event) => {
+    const toggle = event.target.closest('.comment-toggle');
+    if (toggle) {
+        const replies = document.getElementById(toggle.getAttribute('aria-controls'));
+        if (replies) {
+            const open = toggle.getAttribute('aria-expanded') === 'true';
+            toggle.setAttribute('aria-expanded', String(!open));
+            replies.hidden = open;
+            toggle.querySelector('span:last-child').textContent = open
+                ? ` Lihat ${replies.children.length} balasan lainnya`
+                : ' Sembunyikan balasan';
+        }
+        return;
+    }
+    const button = event.target.closest('.comment-reply');
+    if (!button) return;
+    const item = button.closest('[data-comment-id]');
+    const panel = button.closest('.post-comments-panel');
+    const form = panel?.querySelector('.comment-form');
+    const input = form?.querySelector('input[name="body"]');
+    if (!item || !form || !input) return;
+    const nickname = item.dataset.nick || '';
+    form._replyTo = { rootId: item.dataset.rootId || item.dataset.commentId, nickname };
+    const banner = form.parentElement?.querySelector('.reply-mode-banner');
+    if (!banner) return;
+    banner.innerHTML = `<span>Membalas ${nickname}</span><button type="button" class="reply-cancel" aria-label="Batalkan balasan">×</button>`;
+    banner.hidden = false;
+    input.value = `@${nickname} `;
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+});
+
+document.addEventListener('click', (event) => {
+    const cancel = event.target.closest('.reply-cancel');
+    if (!cancel) return;
+    const form = cancel.closest('.comment-form') || cancel.closest('.comments-footer')?.querySelector('.comment-form');
+    if (!form) return;
+    const input = form.querySelector('input[name="body"]');
+    removeReplyMention(form);
+    form._replyTo = null;
+    const banner = form.parentElement?.querySelector('.reply-mode-banner');
+    if (banner) banner.hidden = true;
+    input?.focus();
 });
 
 function showSavedState(action) {
