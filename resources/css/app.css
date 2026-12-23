@@ -349,9 +349,9 @@ body{background:transparent}body:before{content:"";position:fixed;inset:0;z-inde
     dialog.post-preview-dialog .post-comments-panel{visibility:visible!important;transition:transform .45s cubic-bezier(.22,1,.36,1)!important;transform:translate3d(0,100%,0)!important}
     dialog.post-preview-dialog[open].is-visible .post-comments-panel{visibility:visible!important;transform:translate3d(0,0,0)!important}
     dialog.post-preview-dialog[open].is-closing .post-comments-panel{visibility:visible!important;transform:translate3d(0,100%,0)!important}
-    dialog.post-preview-dialog.keyboard-open{top:0!important;height:var(--comment-viewport-height)!important;min-height:0!important}
+    dialog.post-preview-dialog.keyboard-open{top:0!important;height:100dvh!important;min-height:0!important}
     dialog.post-preview-dialog.keyboard-open .post-preview-shell{height:100%!important}
-    dialog.post-preview-dialog.keyboard-open .post-comments-panel{position:fixed!important;top:0!important;right:0!important;bottom:auto!important;left:0!important;width:100vw!important;height:var(--comment-viewport-height)!important;border-radius:24px 24px 0 0!important;transform:translate3d(0,0,0)!important}
+    dialog.post-preview-dialog.keyboard-open .post-comments-panel{position:fixed!important;top:0!important;right:0!important;bottom:auto!important;left:0!important;width:100vw!important;height:100dvh!important;border-radius:24px 24px 0 0!important;transform:translate3d(0,0,0)!important}
     dialog.post-preview-dialog.keyboard-open .post-comments-list{min-height:0!important;overflow-y:auto!important}
     dialog.post-preview-dialog{background:transparent!important}
     dialog.post-preview-dialog{box-shadow:none!important;filter:none!important}
