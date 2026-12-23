@@ -58,6 +58,8 @@
 }
 @media(min-width:651px){
     .mobile-post-feed-page .single-post-caption{display:none!important}
+    .post-preview-dialog .post-owner-header{display:flex!important;visibility:visible!important}
+    .post-preview-dialog .post-comments-heading{display:flex!important;visibility:visible!important}
     .mobile-post-feed-page .single-post-image{cursor:pointer!important}
     .mobile-post-feed-page .single-post-comment-trigger{position:absolute!important;right:12px!important;bottom:12px!important;left:auto!important;top:auto!important;margin:0!important}
     .latest-post-card .mobile-post-owner{display:none!important}
@@ -394,4 +396,29 @@ body{background:transparent}body:before{content:"";position:fixed;inset:0;z-inde
     .cm-scrim.is-closed{display:none!important}
     .cm-sheet.is-closed{visibility:hidden!important;pointer-events:none!important}
     @media(prefers-reduced-motion:reduce){.cm-sheet,.cm-scrim{transition:none!important}}
+}
+
+/* Comment sheet structure: desktop keeps the original header/caption order. */
+.cm-handle-zone,.cm-title-bar{display:none}
+@media(min-width:768px){
+    .cm-sheet{display:flex!important;flex-direction:column!important;grid-template-rows:none!important}
+    .cm-sheet>.cm-handle-zone,.cm-sheet>.cm-title-bar{display:none!important}
+    .cm-sheet>.post-owner-header{display:flex!important;flex:0 0 auto!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;padding:20px 22px!important;border-bottom:1px solid rgba(255,255,255,.1)!important;align-items:center!important;gap:10px!important}
+    .cm-sheet>.post-comments-heading{display:flex!important;flex:0 0 auto!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;padding:16px 22px!important;border-bottom:1px solid rgba(255,255,255,.1)!important;align-items:flex-start!important;justify-content:flex-start!important;gap:10px!important}
+    .cm-sheet>.post-comments-list{display:block!important;flex:1 1 0!important;min-height:0!important;height:auto!important;max-height:none!important;overflow-y:auto!important;padding:20px 22px 24px!important}
+    .cm-sheet>.comments-footer{display:flex!important;flex:0 0 auto!important;height:auto!important;min-height:92px!important;max-height:none!important;padding:0 22px!important;border-top:1px solid rgba(255,255,255,.1)!important}
+    .cm-sheet>.comments-footer .comments-summary{display:flex!important;flex:0 0 38px!important;height:38px!important;padding:8px 0 6px!important}
+    .cm-sheet>.comments-footer .comment-form,.cm-sheet>.comments-footer .comment-login-note{position:static!important;left:auto!important;right:auto!important;bottom:auto!important;display:flex!important;flex:0 0 54px!important;width:100%!important;height:54px!important;padding:0!important;margin:0!important;align-items:center!important}
+}
+@media(max-width:767px){
+    .cm-handle-zone{display:flex!important}
+    .cm-title-bar{display:flex!important}
+    .cm-title{font-family:inherit!important;margin:0!important}
+}
+@media(min-width:768px){
+    .cm-sheet{height:auto!important;min-height:0!important;transform:none!important;transition:none!important;visibility:visible!important;display:flex!important;flex-direction:column!important;grid-template-rows:none!important}
+    .cm-sheet>.post-comments-panel{height:100%!important;min-height:0!important;display:flex!important;flex-direction:column!important}
+    .cm-sheet>.post-comments-list{flex:1 1 0!important;min-height:0!important;overflow-y:auto!important}
+    .cm-sheet>.post-owner-header,.cm-sheet>.post-comments-heading,.cm-sheet>.comments-footer{flex:0 0 auto!important}
+    .cm-sheet>.comments-footer .comment-form,.cm-sheet>.comments-footer .comment-login-note{position:static!important;transform:none!important}
 }

@@ -24,7 +24,7 @@ updateHeaderState();
 
 document.querySelectorAll('.dashboard-password-details').forEach((details) => {
     const syncForViewport = () => {
-        if (window.matchMedia('(max-width: 650px)').matches) {
+        if (window.matchMedia('(max-width: 767px)').matches) {
             details.open = true;
         }
     };
@@ -319,15 +319,15 @@ const unlockPageScroll = () => {
 
 document.querySelectorAll('[data-post-preview], [data-post-comments]').forEach((trigger) => {
     trigger.addEventListener('pointerdown', (event) => {
-        if (window.matchMedia('(max-width: 650px)').matches
+        if (window.matchMedia('(max-width: 767px)').matches
             && trigger.dataset.postPreview
             && !trigger.dataset.postComments) {
             event.stopPropagation();
         }
     });
     trigger.addEventListener('click', (event) => {
-        if (window.matchMedia('(max-width: 650px)').matches && trigger.hasAttribute('data-post-image-trigger')) return;
-        if (window.matchMedia('(max-width: 650px)').matches
+        if (window.matchMedia('(max-width: 767px)').matches && trigger.hasAttribute('data-post-image-trigger')) return;
+        if (window.matchMedia('(max-width: 767px)').matches
             && trigger.dataset.postPreview
             && !trigger.dataset.postComments) {
             event.stopPropagation();
@@ -339,7 +339,7 @@ document.querySelectorAll('[data-post-preview], [data-post-comments]').forEach((
         if (!dialog) return;
         dialog._lastTrigger = trigger;
         dialog.classList.remove('is-closing');
-        if (window.matchMedia('(max-width: 650px)').matches) {
+        if (window.matchMedia('(max-width: 767px)').matches) {
             dialog._teleportMobileOverlay?.();
             dialog.setAttribute('open', '');
         } else if (typeof dialog.showModal === 'function') {
@@ -348,14 +348,14 @@ document.querySelectorAll('[data-post-preview], [data-post-comments]').forEach((
             dialog.setAttribute('open', '');
         }
         if (trigger.dataset.postComments) dialog.classList.add('comments-open');
-        if (window.matchMedia('(max-width: 650px)').matches) {
+        if (window.matchMedia('(max-width: 767px)').matches) {
             lockPageScroll();
             document.documentElement.classList.add('mobile-comments-open');
             document.body.classList.add('mobile-comments-open');
         }
         window.requestAnimationFrame(() => {
             dialog.classList.add('is-visible');
-            if (window.matchMedia('(max-width: 650px)').matches) dialog._openSheet?.();
+            if (window.matchMedia('(max-width: 767px)').matches) dialog._openSheet?.();
         });
     });
 });
@@ -429,7 +429,7 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
         };
         dialog._snapSheet = snapSheet;
         dialog._teleportMobileOverlay = () => {
-            if (!window.matchMedia('(max-width: 650px)').matches || panel.dataset.teleported === 'true') return;
+            if (!window.matchMedia('(max-width: 767px)').matches || panel.dataset.teleported === 'true') return;
             document.body.append(scrim);
             document.body.append(panel);
             panel.dataset.teleported = 'true';
@@ -445,11 +445,11 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
             requestAnimationFrame(() => requestAnimationFrame(() => snapSheet('half')));
         };
         measureSheet();
-        if (window.matchMedia('(max-width: 650px)').matches) renderSheet(0);
+        if (window.matchMedia('(max-width: 767px)').matches) renderSheet(0);
 
         const ignoreGestureTarget = (target) => target.closest('input, textarea, button, a');
         panel.addEventListener('touchstart', (event) => {
-            if (!window.matchMedia('(max-width: 650px)').matches || ignoreGestureTarget(event.target)) {
+            if (!window.matchMedia('(max-width: 767px)').matches || ignoreGestureTarget(event.target)) {
                 gesture = null;
                 return;
             }
@@ -513,19 +513,53 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
         panel.addEventListener('touchend', endGesture, { passive: true });
         panel.addEventListener('touchcancel', endGesture, { passive: true });
         panel.addEventListener('focusin', (event) => {
+            if (!window.matchMedia('(max-width: 767px)').matches) return;
             if (event.target.matches('input, textarea')) snapSheet('full');
         });
         scrim.addEventListener('click', () => snapSheet('closed'));
         window.addEventListener('resize', () => {
-            if (!dialog.open) return;
+            if (!dialog.open || !window.matchMedia('(max-width: 767px)').matches) return;
             measureSheet();
             renderSheet({ closed: 0, half: halfHeight, full: fullHeight }[sheetState]);
         });
         window.visualViewport?.addEventListener('resize', () => {
-            if (!dialog.open) return;
+            if (!dialog.open || !window.matchMedia('(max-width: 767px)').matches) return;
             measureSheet();
             renderSheet({ closed: 0, half: halfHeight, full: fullHeight }[sheetState]);
         });
+
+        const mq = window.matchMedia('(max-width: 767px)');
+        let sheetActive = mq.matches;
+        const clearMobileTraces = () => {
+            for (const property of ['height', 'transform', 'transition', 'visibility', 'pointerEvents', 'opacity']) {
+                panel.style[property] = '';
+            }
+            scrim.style.cssText = '';
+            panel.removeAttribute('inert');
+            panel.removeAttribute('aria-hidden');
+            panel.removeAttribute('data-state');
+            panel.classList.remove('is-dragging', 'is-closed', 'cm-sheet');
+            scrim.classList.remove('is-closed');
+            if (panel.dataset.teleported === 'true') {
+                dialog.querySelector('.post-preview-shell')?.append(panel);
+                delete panel.dataset.teleported;
+            }
+            scrim.remove();
+            unlockPageScroll();
+        };
+        const destroySheet = () => {
+            sheetActive = false;
+            clearMobileTraces();
+        };
+        const initSheet = () => {
+            if (sheetActive) return;
+            sheetActive = true;
+            panel.classList.add('cm-sheet');
+            panel.classList.add('is-closed');
+        };
+        const syncSheetMode = () => (mq.matches ? initSheet() : destroySheet());
+        mq.addEventListener('change', syncSheetMode);
+        syncSheetMode();
     }
 
     const finishClose = () => {
@@ -535,7 +569,7 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
         dialog._lastTrigger?.focus?.();
     };
     const closeSheet = () => {
-        if (!window.matchMedia('(max-width: 650px)').matches || !panel) {
+        if (!window.matchMedia('(max-width: 767px)').matches || !panel) {
             dialog.close();
             return;
         }
@@ -558,7 +592,7 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
         closeTimer = window.setTimeout(end, 400);
     };
     const closeDialog = () => {
-        if (!window.matchMedia('(max-width: 650px)').matches) {
+        if (!window.matchMedia('(max-width: 767px)').matches) {
             dialog.close();
             return;
         }
@@ -582,7 +616,7 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
 
     dialog.querySelector('.post-preview-close')?.addEventListener('click', closeDialog);
     document.querySelector('.mobile-post-feed-page>.single-post-topbar')?.addEventListener('click', (event) => {
-        if (!dialog.open || !window.matchMedia('(max-width: 650px)').matches) return;
+        if (!dialog.open || !window.matchMedia('(max-width: 767px)').matches) return;
         event.preventDefault();
         event.stopPropagation();
         closeDialog();
@@ -700,3 +734,4 @@ document.querySelectorAll('input[type="file"][name="photo"]').forEach((input) =>
         avatar?.replaceWith(preview);
     });
 });
+
