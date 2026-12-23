@@ -379,10 +379,14 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
         panel.classList.add('cm-sheet');
         panel.classList.add('is-closed');
         list.classList.add('cm-list');
+        panel.style.setProperty('--pad', '1.25rem');
+        const handleZone = document.createElement('div');
+        handleZone.className = 'cm-handle-zone';
         const handle = document.createElement('div');
         handle.className = 'cm-handle';
         handle.setAttribute('aria-hidden', 'true');
-        panel.prepend(handle);
+        handleZone.append(handle);
+        panel.prepend(handleZone);
 
         const scrim = document.createElement('div');
         scrim.className = 'cm-scrim';
