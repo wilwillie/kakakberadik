@@ -1,6 +1,7 @@
 import './bootstrap';
 import Alpine from 'alpinejs';
 import '../css/app.css';
+import { refreshRelativeTimes } from './relative-time';
 
 window.Alpine = Alpine;
 Alpine.start();
@@ -90,7 +91,13 @@ function setLoadingState(form) {
     button.disabled = true;
     button.setAttribute('aria-busy', 'true');
     button.classList.add('is-loading');
-    const isIconAction = button.classList.contains('icon-button') || button.classList.contains('nav-action');
+    const isIconAction = button.classList.contains('icon-button')
+        || button.classList.contains('nav-action')
+        || form.classList.contains('comment-form');
+    if (form.classList.contains('comment-form')) {
+        form.classList.add('is-loading');
+        form.querySelector('input')?.setAttribute('disabled', 'true');
+    }
     const loadingText = form.dataset.loadingText || 'Menyimpan...';
     button.innerHTML = isIconAction
         ? '<span class="button-spinner" aria-hidden="true"></span>'
@@ -100,12 +107,124 @@ function setLoadingState(form) {
 document.querySelectorAll('form').forEach((form) => {
     form.addEventListener('submit', () => {
         sessionStorage.setItem(scrollStorageKey, String(window.scrollY));
-        setLoadingState(form);
+        if (!form.classList.contains('comment-form')) {
+            setLoadingState(form);
+        }
     });
     form.addEventListener('invalid', (event) => {
         event.target.classList.add('has-error');
         window.setTimeout(() => event.target.classList.remove('has-error'), 350);
     }, true);
+});
+
+document.querySelectorAll('.comment-form').forEach((form) => {
+    const input = form.querySelector('input[name="body"]');
+    const button = form.querySelector('button[type="submit"]');
+    const list = form.closest('.post-comments-panel')?.querySelector('.post-comments-list');
+
+    const startCommentLoading = () => {
+        if (!input || !button || !input.value.trim() || form.classList.contains('is-loading')) return false;
+        form.classList.add('is-loading');
+        button.disabled = true;
+        button.innerHTML = '<span class="button-spinner" aria-hidden="true"></span>';
+        return true;
+    };
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        if (!input || !button || !list || !input.value.trim()) return;
+        if (!startCommentLoading()) return;
+
+        const requestData = new FormData(form);
+        requestData.set('body', input.value.trim());
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 10000);
+        let succeeded = false;
+
+        try {
+            const responsePromise = fetch(form.action, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: requestData,
+                signal: controller.signal,
+            });
+            const [response] = await Promise.all([
+                responsePromise,
+                new Promise((resolve) => window.setTimeout(resolve, 1200)),
+            ]);
+
+            if (!response.ok) throw new Error('Komentar gagal dikirim.');
+
+            const data = await response.json();
+            const comment = data.comment;
+            const item = document.createElement('div');
+            item.className = 'comment-item';
+
+            const avatar = document.createElement(comment.avatar ? 'img' : 'div');
+            avatar.className = comment.avatar
+                ? 'avatar comment-avatar'
+                : 'avatar avatar-placeholder comment-avatar';
+            avatar.setAttribute(
+                'aria-label',
+                comment.avatar ? `Foto ${comment.nickname}` : `Inisial ${comment.nickname}`,
+            );
+            if (comment.avatar) {
+                avatar.src = comment.avatar;
+                avatar.alt = `Foto ${comment.nickname}`;
+            } else {
+                avatar.textContent = comment.initials;
+            }
+
+            const content = document.createElement('div');
+            const paragraph = document.createElement('p');
+            const author = document.createElement('strong');
+            author.textContent = comment.nickname;
+            paragraph.append(author, ` ${comment.body}`);
+
+            const time = document.createElement('time');
+            time.className = 'comment-time';
+            time.dateTime = comment.created_at;
+            time.dataset.relativeTime = '';
+            time.textContent = 'Baru saja';
+            content.append(paragraph, time);
+            item.append(avatar, content);
+            list.prepend(item);
+            const count = form.closest('.post-comments-panel')?.querySelector('.comments-summary span');
+            if (count) {
+                const nextCount = Number(count.textContent || 0) + 1;
+                count.textContent = String(nextCount);
+                const dialog = form.closest('.post-preview-dialog');
+                const cardCount = dialog
+                    ? document.querySelector(`[data-post-comments="${dialog.id}"] span`)
+                    : null;
+                if (cardCount) cardCount.textContent = String(nextCount);
+            }
+            input.value = '';
+            refreshRelativeTimes();
+            succeeded = true;
+            button.classList.add('comment-success');
+            button.innerHTML = '<span class="comment-check" aria-hidden="true">✓</span>';
+            vibrate();
+            await new Promise((resolve) => window.setTimeout(resolve, 1200));
+        } catch (error) {
+            window.alert(error.name === 'AbortError'
+                ? 'Komentar terlalu lama diproses. Coba lagi.'
+                : error.message);
+        } finally {
+            window.clearTimeout(timeout);
+            form.classList.remove('is-loading');
+            button.disabled = false;
+            button.classList.remove('comment-success');
+            button.innerHTML = succeeded
+                ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>'
+                : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>';
+        }
+    });
 });
 
 function showSavedState(action) {
@@ -174,6 +293,121 @@ document.addEventListener('click', (event) => {
         }
     });
 });
+
+document.querySelectorAll('[data-post-preview], [data-post-comments]').forEach((trigger) => {
+    trigger.addEventListener('pointerdown', (event) => {
+        if (window.matchMedia('(max-width: 650px)').matches
+            && trigger.dataset.postPreview
+            && !trigger.dataset.postComments) {
+            event.stopPropagation();
+        }
+    });
+    trigger.addEventListener('click', (event) => {
+        if (window.matchMedia('(max-width: 650px)').matches && trigger.dataset.postImageTrigger) return;
+        if (window.matchMedia('(max-width: 650px)').matches
+            && trigger.dataset.postPreview
+            && !trigger.dataset.postComments) {
+            event.stopPropagation();
+            if (trigger.dataset.postUrl) window.location.assign(trigger.dataset.postUrl);
+            return;
+        }
+
+        const dialog = document.getElementById(trigger.dataset.postPreview || trigger.dataset.postComments);
+        if (!dialog) return;
+        dialog.classList.remove('is-closing');
+        if (window.matchMedia('(max-width: 650px)').matches) {
+            dialog.setAttribute('open', '');
+        } else if (typeof dialog.showModal === 'function') {
+            dialog.showModal();
+        } else {
+            dialog.setAttribute('open', '');
+        }
+        if (trigger.dataset.postComments) dialog.classList.add('comments-open');
+        if (window.matchMedia('(max-width: 650px)').matches) {
+            document.documentElement.classList.add('mobile-comments-open');
+            document.body.classList.add('mobile-comments-open');
+        }
+        window.requestAnimationFrame(() => dialog.classList.add('is-visible'));
+    });
+});
+
+document.querySelectorAll('.mobile-post-owner, .comment-user-link').forEach((profileLink) => {
+    profileLink.addEventListener('pointerdown', (event) => event.stopPropagation());
+    profileLink.addEventListener('click', (event) => event.stopPropagation());
+});
+
+document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
+    let closeTimer;
+    const closeDialog = () => {
+        if (!window.matchMedia('(max-width: 650px)').matches) {
+            dialog.close();
+            return;
+        }
+
+        window.clearTimeout(closeTimer);
+        dialog.classList.remove('is-visible');
+        dialog.classList.add('is-closing');
+        document.documentElement.classList.remove('mobile-comments-open');
+        document.body.classList.remove('mobile-comments-open');
+        closeTimer = window.setTimeout(() => {
+            if (dialog.open) dialog.close();
+            dialog.classList.remove('is-closing', 'comments-open');
+            document.documentElement.classList.remove('mobile-comments-open');
+            document.body.classList.remove('mobile-comments-open');
+        }, 450);
+    };
+
+    dialog.addEventListener('close', () => {
+        window.clearTimeout(closeTimer);
+        dialog.classList.remove('is-visible', 'is-closing', 'comments-open');
+        document.documentElement.classList.remove('mobile-comments-open');
+        document.body.classList.remove('mobile-comments-open');
+    });
+
+    dialog.querySelector('.post-preview-close')?.addEventListener('click', closeDialog);
+    document.querySelector('.mobile-post-feed-page>.single-post-topbar')?.addEventListener('click', (event) => {
+        if (!dialog.open || !window.matchMedia('(max-width: 650px)').matches) return;
+        event.preventDefault();
+        event.stopPropagation();
+        closeDialog();
+    });
+    document.addEventListener('click', (event) => {
+        if (!dialog.open || !window.matchMedia('(max-width: 650px)').matches) return;
+        const panel = dialog.querySelector('.post-comments-panel');
+        if (panel && !panel.contains(event.target)) closeDialog();
+    }, true);
+    dialog.addEventListener('click', (event) => {
+        const shell = dialog.querySelector('.post-preview-shell');
+        const image = shell?.querySelector(':scope > img');
+        if (event.target === dialog || event.target === shell || event.target === image) closeDialog();
+    });
+
+    let touchStartY = 0;
+    dialog.addEventListener('touchstart', (event) => {
+        if (window.matchMedia('(max-width: 650px)').matches) touchStartY = event.touches[0].clientY;
+    }, { passive: true });
+    dialog.addEventListener('touchend', (event) => {
+        if (!window.matchMedia('(max-width: 650px)').matches || !touchStartY) return;
+        const distance = event.changedTouches[0].clientY - touchStartY;
+        touchStartY = 0;
+        if (distance > 80) closeDialog();
+    }, { passive: true });
+});
+
+const selectedPostFeed = document.querySelector('[data-selected-post]');
+if (selectedPostFeed) {
+    document.documentElement.style.scrollBehavior = 'auto';
+    if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
+    const selectedPost = document.getElementById(`single-post-${selectedPostFeed.dataset.selectedPost}`);
+    if (selectedPost) {
+        window.setTimeout(() => {
+            const topbar = selectedPostFeed.querySelector('.single-post-topbar');
+            const headerHeight = topbar?.offsetHeight ?? 0;
+            const top = selectedPost.getBoundingClientRect().top + window.scrollY - headerHeight;
+            window.scrollTo({ top: Math.max(0, top), left: 0, behavior: 'instant' });
+        }, 0);
+    }
+}
 
 document.querySelectorAll('[data-video-url]').forEach((facade) => {
     facade.querySelector('button')?.addEventListener('click', () => {

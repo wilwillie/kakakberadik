@@ -62,9 +62,12 @@
 
                         <div class="post-management-content">
                             <div class="post-management-heading">
-                                <p class="muted">
-                                    {{ $post->created_at->timezone(config('app.timezone'))->locale('id')->translatedFormat('l, d F Y') }}
-                                </p>
+                                <div class="post-meta">
+                                    <strong>{{ $member->nickname }}</strong>
+                                    @if ($post->caption)
+                                        <span class="post-caption-text">{{ $post->caption }}</span>
+                                    @endif
+                                </div>
 
                                 <div class="post-actions">
                                     <button
@@ -103,11 +106,7 @@
                                 </div>
                             </div>
 
-                            @if ($post->caption)
-                                <p class="post-management-caption">{{ $post->caption }}</p>
-                            @else
-                                <p class="muted">Belum ada caption.</p>
-                            @endif
+                            <x-relative-time :datetime="$post->created_at" class="muted" />
 
                             <form
                                 id="post-edit-{{ $post->id }}"
