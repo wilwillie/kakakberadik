@@ -439,8 +439,9 @@ const syncCommentKeyboardViewport = (forceKeyboardOpen = false) => {
 
 window.visualViewport?.addEventListener('resize', syncCommentKeyboardViewport);
 window.addEventListener('resize', syncCommentKeyboardViewport);
-document.addEventListener('focusin', syncCommentKeyboardViewport);
-document.addEventListener('focusin', () => syncCommentKeyboardViewport(true));
+document.addEventListener('focusin', (event) => {
+    if (event.target.matches?.('.comment-form input')) syncCommentKeyboardViewport(true);
+});
 document.addEventListener('focusout', () => window.setTimeout(syncCommentKeyboardViewport, 100));
 
 const observer = new IntersectionObserver(
