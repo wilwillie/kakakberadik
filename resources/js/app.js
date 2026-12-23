@@ -417,6 +417,7 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
         dialog._openSheet = () => {
             measureSheet();
             panel.classList.remove('is-closed', 'is-closing', 'is-dragging');
+            panel.style.removeProperty('pointer-events');
             renderSheet(0);
             void panel.offsetHeight;
             requestAnimationFrame(() => requestAnimationFrame(() => snapSheet('half')));
@@ -545,6 +546,10 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
     dialog.addEventListener('close', () => {
         window.clearTimeout(closeTimer);
         dialog.classList.remove('is-visible', 'is-closing', 'comments-open');
+        panel?.classList.add('is-closed');
+        panel?.style.setProperty('pointer-events', 'none', 'important');
+        dialog.querySelector('.cm-scrim')?.style.setProperty('pointer-events', 'none', 'important');
+        dialog.querySelector('.cm-scrim')?.style.setProperty('opacity', '0', 'important');
         document.documentElement.classList.remove('mobile-comments-open');
         document.body.classList.remove('mobile-comments-open');
         unlockPageScroll();
