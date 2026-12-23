@@ -414,10 +414,12 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
             if (next === 'closed') closeSheet();
         };
         dialog._snapSheet = snapSheet;
+        dialog._renderSheet = renderSheet;
         dialog._openSheet = () => {
             measureSheet();
             panel.classList.remove('is-closed', 'is-closing', 'is-dragging');
             panel.style.removeProperty('pointer-events');
+            panel.style.removeProperty('visibility');
             renderSheet(0);
             void panel.offsetHeight;
             requestAnimationFrame(() => requestAnimationFrame(() => snapSheet('half')));
@@ -521,7 +523,7 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
         sheetState = 'closed';
         panel.dataset.state = 'closed';
         panel.classList.remove('is-closed', 'is-dragging');
-        renderSheet(0);
+        dialog._renderSheet?.(0);
         let done = false;
         const end = () => {
             if (done) return;
@@ -548,6 +550,7 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
         dialog.classList.remove('is-visible', 'is-closing', 'comments-open');
         panel?.classList.add('is-closed');
         panel?.style.setProperty('pointer-events', 'none', 'important');
+        panel?.style.setProperty('visibility', 'hidden', 'important');
         dialog.querySelector('.cm-scrim')?.style.setProperty('pointer-events', 'none', 'important');
         dialog.querySelector('.cm-scrim')?.style.setProperty('opacity', '0', 'important');
         document.documentElement.classList.remove('mobile-comments-open');
