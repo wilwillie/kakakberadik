@@ -387,6 +387,15 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
         handle.setAttribute('aria-hidden', 'true');
         handleZone.append(handle);
         panel.prepend(handleZone);
+        const titleBar = document.createElement('div');
+        titleBar.className = 'cm-title-bar';
+        const title = document.createElement('h2');
+        title.className = 'cm-title';
+        title.id = `cm-title-${dialog.id}`;
+        title.textContent = 'Komentar';
+        titleBar.append(title);
+        panel.insertBefore(titleBar, panel.querySelector('.post-owner-header'));
+        dialog.setAttribute('aria-labelledby', title.id);
 
         const scrim = document.createElement('div');
         scrim.className = 'cm-scrim';
