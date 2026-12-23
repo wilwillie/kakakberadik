@@ -309,7 +309,12 @@ const unlockPageScroll = () => {
     document.body.style.top = '';
     document.body.style.width = '';
     delete document.body.dataset.commentScrollLocked;
-    window.scrollTo(0, lockedPageScrollY);
+    const previousBehavior = document.documentElement.style.scrollBehavior;
+    document.documentElement.style.scrollBehavior = 'auto';
+    window.scrollTo({ top: lockedPageScrollY, left: 0, behavior: 'instant' });
+    requestAnimationFrame(() => {
+        document.documentElement.style.scrollBehavior = previousBehavior;
+    });
 };
 
 document.querySelectorAll('[data-post-preview], [data-post-comments]').forEach((trigger) => {
