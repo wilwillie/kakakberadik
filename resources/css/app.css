@@ -34,6 +34,8 @@
 .single-post-owner .mobile-post-avatar{width:34px;height:34px;border:2px solid #fff;border-radius:50%;object-fit:cover}
 .single-post-owner{pointer-events:auto}
 .post-preview-dialog .comment-login-note{border-top:0!important}
+.post-comments-panel .comment-item>.comment-user-link{flex:0 0 32px!important;width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;align-self:flex-start!important}
+.post-comments-panel .comment-item>.comment-user-link .comment-avatar{display:block!important;width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;flex:0 0 32px!important;object-fit:cover!important}
 .single-post-caption{display:flex;gap:8px;padding:14px 16px;line-height:1.4}
 .single-post-caption span{overflow-wrap:anywhere}
 @media(max-width:650px){
@@ -347,6 +349,10 @@ body{background:transparent}body:before{content:"";position:fixed;inset:0;z-inde
     dialog.post-preview-dialog .post-comments-panel{visibility:visible!important;transition:transform .45s cubic-bezier(.22,1,.36,1)!important;transform:translate3d(0,100%,0)!important}
     dialog.post-preview-dialog[open].is-visible .post-comments-panel{visibility:visible!important;transform:translate3d(0,0,0)!important}
     dialog.post-preview-dialog[open].is-closing .post-comments-panel{visibility:visible!important;transform:translate3d(0,100%,0)!important}
+    dialog.post-preview-dialog.keyboard-open{top:0!important;height:var(--comment-viewport-height)!important;min-height:0!important}
+    dialog.post-preview-dialog.keyboard-open .post-preview-shell{height:100%!important}
+    dialog.post-preview-dialog.keyboard-open .post-comments-panel{top:0!important;bottom:0!important;height:100%!important;border-radius:24px 24px 0 0!important;transform:translate3d(0,0,0)!important}
+    dialog.post-preview-dialog.keyboard-open .post-comments-list{min-height:0!important;overflow-y:auto!important}
     dialog.post-preview-dialog{background:transparent!important}
     dialog.post-preview-dialog{box-shadow:none!important;filter:none!important}
     dialog.post-preview-dialog::backdrop{background:transparent!important;opacity:1!important;backdrop-filter:none!important}

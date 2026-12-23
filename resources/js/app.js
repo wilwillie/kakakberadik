@@ -303,7 +303,7 @@ document.querySelectorAll('[data-post-preview], [data-post-comments]').forEach((
         }
     });
     trigger.addEventListener('click', (event) => {
-        if (window.matchMedia('(max-width: 650px)').matches && trigger.dataset.postImageTrigger) return;
+        if (window.matchMedia('(max-width: 650px)').matches && trigger.hasAttribute('data-post-image-trigger')) return;
         if (window.matchMedia('(max-width: 650px)').matches
             && trigger.dataset.postPreview
             && !trigger.dataset.postComments) {
@@ -425,6 +425,21 @@ document.querySelectorAll('[data-video-url]').forEach((facade) => {
         facade.replaceChildren(frame);
     });
 });
+
+const syncCommentKeyboardViewport = () => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+
+    const keyboardOpen = viewport.height < window.innerHeight - 120;
+    document.querySelectorAll('.post-preview-dialog[open]').forEach((dialog) => {
+        dialog.classList.toggle('keyboard-open', keyboardOpen);
+        dialog.style.setProperty('--comment-viewport-height', `${viewport.height}px`);
+    });
+};
+
+window.visualViewport?.addEventListener('resize', syncCommentKeyboardViewport);
+window.addEventListener('resize', syncCommentKeyboardViewport);
+document.addEventListener('focusin', syncCommentKeyboardViewport);
 
 const observer = new IntersectionObserver(
     (entries) => entries.forEach((entry) => entry.target.classList.toggle('is-visible', entry.isIntersecting)),
