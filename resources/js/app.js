@@ -294,6 +294,24 @@ document.addEventListener('click', (event) => {
     });
 });
 
+let lockedPageScrollY = 0;
+const lockPageScroll = () => {
+    if (document.body.dataset.commentScrollLocked === 'true') return;
+    lockedPageScrollY = window.scrollY;
+    document.body.dataset.commentScrollLocked = 'true';
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${lockedPageScrollY}px`;
+    document.body.style.width = '100%';
+};
+const unlockPageScroll = () => {
+    if (document.body.dataset.commentScrollLocked !== 'true') return;
+    document.body.style.position = '';
+    document.body.style.top = '';
+    document.body.style.width = '';
+    delete document.body.dataset.commentScrollLocked;
+    window.scrollTo(0, lockedPageScrollY);
+};
+
 document.querySelectorAll('[data-post-preview], [data-post-comments]').forEach((trigger) => {
     trigger.addEventListener('pointerdown', (event) => {
         if (window.matchMedia('(max-width: 650px)').matches
@@ -324,10 +342,14 @@ document.querySelectorAll('[data-post-preview], [data-post-comments]').forEach((
         }
         if (trigger.dataset.postComments) dialog.classList.add('comments-open');
         if (window.matchMedia('(max-width: 650px)').matches) {
+            lockPageScroll();
             document.documentElement.classList.add('mobile-comments-open');
             document.body.classList.add('mobile-comments-open');
         }
-        window.requestAnimationFrame(() => dialog.classList.add('is-visible'));
+        window.requestAnimationFrame(() => {
+            dialog.classList.add('is-visible');
+            if (window.matchMedia('(max-width: 650px)').matches) dialog._snapSheet?.('half');
+        });
     });
 });
 
@@ -338,6 +360,129 @@ document.querySelectorAll('.mobile-post-owner, .comment-user-link').forEach((pro
 
 document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
     let closeTimer;
+    const panel = dialog.querySelector('.post-comments-panel');
+    const list = dialog.querySelector('.post-comments-list');
+    let sheetState = 'closed';
+    let visible = 0;
+    let halfHeight = 0;
+    let fullHeight = 0;
+    let gesture = null;
+
+    if (panel && list) {
+        panel.classList.add('cm-sheet');
+        list.classList.add('cm-list');
+        const handle = document.createElement('div');
+        handle.className = 'cm-handle';
+        handle.setAttribute('aria-hidden', 'true');
+        panel.prepend(handle);
+
+        const scrim = document.createElement('div');
+        scrim.className = 'cm-scrim';
+        scrim.setAttribute('aria-hidden', 'true');
+        dialog.prepend(scrim);
+
+        const measureSheet = () => {
+            const viewportHeight = window.visualViewport?.height || window.innerHeight;
+            const topOffset = document.querySelector('.mobile-post-feed-page') ? 58 : 0;
+            const availableHeight = Math.max(1, viewportHeight - topOffset);
+            halfHeight = availableHeight * .55;
+            fullHeight = availableHeight * .92;
+        };
+        const renderSheet = (position) => {
+            visible = Math.max(0, Math.min(position, fullHeight));
+            const height = Math.min(Math.max(visible, halfHeight), fullHeight);
+            const offset = visible < halfHeight ? halfHeight - visible : 0;
+            panel.style.setProperty('height', `${height}px`, 'important');
+            panel.style.setProperty('transform', `translate3d(0, ${offset}px, 0)`, 'important');
+            scrim.style.opacity = String(Math.min(1, visible / Math.max(1, halfHeight)) * .5);
+            scrim.style.pointerEvents = visible > 0 ? 'auto' : 'none';
+        };
+        const snapSheet = (next) => {
+            measureSheet();
+            sheetState = next;
+            panel.dataset.state = next;
+            panel.classList.remove('is-dragging');
+            const target = { closed: 0, half: halfHeight, full: fullHeight }[next];
+            renderSheet(target);
+            if (next === 'closed') closeDialog();
+        };
+        dialog._snapSheet = snapSheet;
+        measureSheet();
+        if (window.matchMedia('(max-width: 650px)').matches) renderSheet(0);
+
+        const ignoreGestureTarget = (target) => target.closest('input, textarea, button, a');
+        panel.addEventListener('touchstart', (event) => {
+            if (!window.matchMedia('(max-width: 650px)').matches || ignoreGestureTarget(event.target)) {
+                gesture = null;
+                return;
+            }
+            const y = event.touches[0].clientY;
+            gesture = {
+                y0: y,
+                p0: visible,
+                mode: null,
+                inList: Boolean(event.target.closest('.cm-list')),
+                samples: [[performance.now(), y]],
+            };
+        }, { passive: true });
+
+        panel.addEventListener('touchmove', (event) => {
+            if (!gesture) return;
+            const y = event.touches[0].clientY;
+            let delta = y - gesture.y0;
+            if (!gesture.mode) {
+                if (Math.abs(delta) < 6) return;
+                const dragSheet = sheetState === 'half'
+                    || !gesture.inList
+                    || (delta > 0 && list.scrollTop <= 0);
+                gesture.mode = dragSheet ? 'sheet' : 'list';
+                if (dragSheet) {
+                    panel.classList.add('is-dragging');
+                    gesture.y0 = y;
+                    gesture.p0 = visible;
+                    delta = 0;
+                }
+            }
+            if (gesture.mode !== 'sheet') return;
+            event.preventDefault();
+            gesture.samples.push([performance.now(), y]);
+            if (gesture.samples.length > 6) gesture.samples.shift();
+            renderSheet(gesture.p0 - delta);
+        }, { passive: false });
+
+        const endGesture = () => {
+            if (!gesture || gesture.mode !== 'sheet') {
+                gesture = null;
+                return;
+            }
+            const first = gesture.samples[0];
+            const last = gesture.samples[gesture.samples.length - 1];
+            const velocity = (last[1] - first[1]) / Math.max(1, last[0] - first[0]);
+            const projected = visible - velocity * 200;
+            const targets = { closed: 0, half: halfHeight, full: fullHeight };
+            const next = Object.keys(targets).sort((a, b) =>
+                Math.abs(targets[a] - projected) - Math.abs(targets[b] - projected))[0];
+            gesture = null;
+            snapSheet(next);
+        };
+        panel.addEventListener('touchend', endGesture, { passive: true });
+        panel.addEventListener('touchcancel', endGesture, { passive: true });
+        panel.addEventListener('focusin', (event) => {
+            if (event.target.matches('input, textarea')) snapSheet('full');
+        });
+        scrim.addEventListener('click', () => snapSheet('closed'));
+        window.addEventListener('resize', () => {
+            if (!dialog.open) return;
+            measureSheet();
+            renderSheet({ closed: 0, half: halfHeight, full: fullHeight }[sheetState]);
+        });
+        window.visualViewport?.addEventListener('resize', () => {
+            if (!dialog.open) return;
+            measureSheet();
+            renderSheet({ closed: 0, half: halfHeight, full: fullHeight }[sheetState]);
+        });
+    }
+
     const closeDialog = () => {
         if (!window.matchMedia('(max-width: 650px)').matches) {
             dialog.close();
@@ -345,10 +490,15 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
         }
 
         window.clearTimeout(closeTimer);
+        if (panel && dialog._snapSheet && sheetState !== 'closed') {
+            sheetState = 'closed';
+            panel.dataset.state = 'closed';
+        }
         dialog.classList.remove('is-visible');
         dialog.classList.add('is-closing');
         document.documentElement.classList.remove('mobile-comments-open');
         document.body.classList.remove('mobile-comments-open');
+        unlockPageScroll();
         closeTimer = window.setTimeout(() => {
             if (dialog.open) dialog.close();
             dialog.classList.remove('is-closing', 'comments-open');
@@ -362,6 +512,7 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
         dialog.classList.remove('is-visible', 'is-closing', 'comments-open');
         document.documentElement.classList.remove('mobile-comments-open');
         document.body.classList.remove('mobile-comments-open');
+        unlockPageScroll();
     });
 
     dialog.querySelector('.post-preview-close')?.addEventListener('click', closeDialog);
@@ -371,27 +522,12 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
         event.stopPropagation();
         closeDialog();
     });
-    document.addEventListener('click', (event) => {
-        if (!dialog.open || !window.matchMedia('(max-width: 650px)').matches) return;
-        const panel = dialog.querySelector('.post-comments-panel');
-        if (panel && !panel.contains(event.target)) closeDialog();
-    }, true);
     dialog.addEventListener('click', (event) => {
         const shell = dialog.querySelector('.post-preview-shell');
         const image = shell?.querySelector(':scope > img');
         if (event.target === dialog || event.target === shell || event.target === image) closeDialog();
     });
 
-    let touchStartY = 0;
-    dialog.addEventListener('touchstart', (event) => {
-        if (window.matchMedia('(max-width: 650px)').matches) touchStartY = event.touches[0].clientY;
-    }, { passive: true });
-    dialog.addEventListener('touchend', (event) => {
-        if (!window.matchMedia('(max-width: 650px)').matches || !touchStartY) return;
-        const distance = event.changedTouches[0].clientY - touchStartY;
-        touchStartY = 0;
-        if (distance > 80) closeDialog();
-    }, { passive: true });
 });
 
 const selectedPostFeed = document.querySelector('[data-selected-post]');

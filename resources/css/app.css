@@ -363,4 +363,13 @@ body{background:transparent}body:before{content:"";position:fixed;inset:0;z-inde
     dialog.post-preview-dialog{background:transparent!important}
     dialog.post-preview-dialog{box-shadow:none!important;filter:none!important}
     dialog.post-preview-dialog::backdrop{background:transparent!important;opacity:1!important;backdrop-filter:none!important}
+    .post-preview-shell{position:relative!important;z-index:1!important}
+    .cm-sheet{position:fixed!important;inset:auto 0 0!important;z-index:2!important;display:grid!important;grid-template-rows:auto minmax(0,1fr) auto!important;overflow:hidden!important;background:#171a1e!important;color:#fff!important;will-change:height,transform!important;transition:height .32s cubic-bezier(.2,.8,.2,1),transform .32s cubic-bezier(.2,.8,.2,1)!important;color-scheme:dark}
+    .cm-sheet.is-dragging{transition:none!important}
+    .cm-handle{width:36px!important;height:4px!important;border-radius:999px!important;background:rgba(255,255,255,.55)!important;justify-self:center!important;margin:10px auto 6px!important;flex:none!important}
+    .cm-list{min-height:0!important;overscroll-behavior:contain!important}
+    .cm-sheet[data-state="half"] .cm-list{overflow:hidden!important}
+    .cm-sheet[data-state="full"] .cm-list{overflow-y:auto!important}
+    .cm-scrim{position:fixed!important;inset:0!important;z-index:0!important;background:#000!important;opacity:0;pointer-events:none;touch-action:none;transition:opacity .3s ease!important}
+    @media(prefers-reduced-motion:reduce){.cm-sheet,.cm-scrim{transition:none!important}}
 }
