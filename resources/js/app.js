@@ -426,11 +426,11 @@ document.querySelectorAll('[data-video-url]').forEach((facade) => {
     });
 });
 
-const syncCommentKeyboardViewport = () => {
+const syncCommentKeyboardViewport = (forceKeyboardOpen = false) => {
     const viewport = window.visualViewport;
     if (!viewport) return;
 
-    const keyboardOpen = viewport.height < window.innerHeight - 120;
+    const keyboardOpen = forceKeyboardOpen || viewport.height < window.innerHeight - 120;
     document.querySelectorAll('.post-preview-dialog[open]').forEach((dialog) => {
         dialog.classList.toggle('keyboard-open', keyboardOpen);
         dialog.style.setProperty('--comment-viewport-height', `${viewport.height}px`);
@@ -440,6 +440,8 @@ const syncCommentKeyboardViewport = () => {
 window.visualViewport?.addEventListener('resize', syncCommentKeyboardViewport);
 window.addEventListener('resize', syncCommentKeyboardViewport);
 document.addEventListener('focusin', syncCommentKeyboardViewport);
+document.addEventListener('focusin', () => syncCommentKeyboardViewport(true));
+document.addEventListener('focusout', () => window.setTimeout(syncCommentKeyboardViewport, 100));
 
 const observer = new IntersectionObserver(
     (entries) => entries.forEach((entry) => entry.target.classList.toggle('is-visible', entry.isIntersecting)),
