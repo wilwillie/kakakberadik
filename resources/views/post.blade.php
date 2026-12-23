@@ -65,6 +65,10 @@
                                 @endforelse
                             </div>
                             <footer class="comments-footer">
+                                <div class="comments-summary" aria-label="Jumlah komentar">
+                                    <img src="{{ asset('images/comment-icon.png') }}" alt="">
+                                    <span>{{ $feedPost->comments->count() }}</span>
+                                </div>
                                 @auth
                                     <form method="POST" action="{{ route('comments.store', $feedPost, false) }}" class="comment-form">
                                         @csrf

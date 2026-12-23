@@ -192,18 +192,25 @@ document.querySelectorAll('.comment-form').forEach((form) => {
             time.dataset.relativeTime = '';
             time.textContent = 'Baru saja';
             content.append(paragraph, time);
-            item.append(avatar, content);
+            const profileLink = document.createElement('a');
+            profileLink.className = 'comment-user-link';
+            profileLink.href = `/anggota/${encodeURIComponent(comment.nickname)}`;
+            profileLink.append(avatar);
+            item.append(profileLink, content);
             list.prepend(item);
-            const count = form.closest('.post-comments-panel')?.querySelector('.comments-summary span');
-            if (count) {
-                const nextCount = Number(count.textContent || 0) + 1;
-                count.textContent = String(nextCount);
-                const dialog = form.closest('.post-preview-dialog');
-                const cardCount = dialog
-                    ? document.querySelector(`[data-post-comments="${dialog.id}"] span`)
+            const dialog = form.closest('.post-preview-dialog');
+            const panel = form.closest('.post-comments-panel');
+            const dialogId = dialog?.id || panel?.dataset.dialogId;
+            const cardCount = dialog
+                ? document.querySelector(`[data-post-comments="${dialog.id}"] span`)
+                : dialogId
+                    ? document.querySelector(`[data-post-comments="${dialogId}"] span`)
                     : null;
-                if (cardCount) cardCount.textContent = String(nextCount);
-            }
+            const summaryCount = form.closest('.post-comments-panel')?.querySelector('.comments-summary span');
+            const currentCount = Number(cardCount?.textContent || summaryCount?.textContent || 0);
+            const nextCount = currentCount + 1;
+            if (cardCount) cardCount.textContent = String(nextCount);
+            if (summaryCount) summaryCount.textContent = String(nextCount);
             input.value = '';
             refreshRelativeTimes();
             succeeded = true;
@@ -339,6 +346,13 @@ document.querySelectorAll('[data-post-preview], [data-post-comments]').forEach((
         if (!dialog) return;
         dialog._lastTrigger = trigger;
         dialog.classList.remove('is-closing');
+        if (!window.matchMedia('(max-width: 767px)').matches) {
+            const desktopPanel = dialog.querySelector('.post-comments-panel');
+            desktopPanel?.classList.remove('is-closed', 'is-dragging');
+            for (const property of ['height', 'transform', 'transition', 'visibility', 'pointerEvents']) {
+                desktopPanel?.style.removeProperty(property);
+            }
+        }
         if (window.matchMedia('(max-width: 767px)').matches) {
             dialog._teleportMobileOverlay?.();
             dialog.setAttribute('open', '');
@@ -376,6 +390,7 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
     let gesture = null;
 
     if (panel && list) {
+        panel.dataset.dialogId = dialog.id;
         panel.classList.add('cm-sheet');
         panel.classList.add('is-closed');
         list.classList.add('cm-list');
@@ -602,6 +617,17 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
     dialog.addEventListener('close', () => {
         window.clearTimeout(closeTimer);
         dialog.classList.remove('is-visible', 'is-closing', 'comments-open');
+        if (!window.matchMedia('(max-width: 767px)').matches) {
+            panel?.classList.remove('is-closed', 'is-dragging');
+            panel?.style.removeProperty('pointer-events');
+            panel?.style.removeProperty('visibility');
+            panel?.style.removeProperty('height');
+            panel?.style.removeProperty('transform');
+            panel?.style.removeProperty('transition');
+            dialog.querySelector('.cm-scrim')?.remove();
+            unlockPageScroll();
+            return;
+        }
         panel?.classList.add('is-closed');
         panel?.style.setProperty('pointer-events', 'none', 'important');
         panel?.style.setProperty('visibility', 'hidden', 'important');

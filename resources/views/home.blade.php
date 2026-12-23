@@ -67,6 +67,7 @@
                                 @if ($post->caption)
                                     <span>{{ $post->caption }}</span>
                                 @endif
+                                <x-relative-time :datetime="$post->created_at" class="mobile-post-time muted" />
                             </div>
                         </div>
                     </article>
