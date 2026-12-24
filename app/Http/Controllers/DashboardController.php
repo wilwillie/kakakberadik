@@ -61,7 +61,6 @@ class DashboardController extends Controller
             }
 
             $stored = Storage::disk('media')->put($name, $contents, [
-                'visibility' => 'public',
                 'ContentType' => $mime,
             ]);
         } catch (\Throwable $exception) {
