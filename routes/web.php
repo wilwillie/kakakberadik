@@ -18,6 +18,10 @@ Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->n
 Route::post('/posts/{post}/comments', [CommentController::class, 'store'])
     ->middleware('auth')
     ->name('comments.store');
+Route::middleware(['auth', 'throttle:30,1'])->group(function () {
+    Route::delete('/comments/{comment}', [CommentController::class, 'destroy'])->name('comments.destroy');
+    Route::post('/comments/{comment}/restore', [CommentController::class, 'restore'])->name('comments.restore');
+});
 Route::middleware('auth')->prefix('dashboard')->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
     Route::post('/photo', [DashboardController::class, 'photo'])->name('dashboard.photo');

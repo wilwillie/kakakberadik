@@ -500,3 +500,21 @@ body{background:transparent}body:before{content:"";position:fixed;inset:0;z-inde
     .cm-sheet>.post-owner-header,.cm-sheet>.post-comments-heading,.cm-sheet>.comments-footer{flex:0 0 auto!important}
     .cm-sheet>.comments-footer .comment-form,.cm-sheet>.comments-footer .comment-login-note{position:static!important;transform:none!important}
 }
+/* Comment delete actions */
+.cm-item{position:relative;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.cm-item.is-selected{background:rgb(255 255 255 / .06);border-radius:12px}
+.comment-content{position:relative}
+.cm-item[data-can-delete] .comment-content{padding-right:2.75rem}
+.cm-more{position:absolute;right:0;top:-9px;z-index:4;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:transparent;color:rgba(255,255,255,.72);font-size:1.35rem;line-height:1;opacity:0;cursor:pointer}
+.cm-item:hover .cm-more,.cm-more:focus-visible{opacity:1}
+.cm-more:focus-visible{outline:2px solid rgba(255,255,255,.7);outline-offset:2px}
+.cm-menu{position:absolute;z-index:20;min-width:9rem;padding:.25rem;border:1px solid rgb(255 255 255 / .18);border-radius:14px;background:rgb(30 34 42 / .95);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 8px 24px rgb(0 0 0 / .4)}
+.cm-menu [role=menuitem]{display:flex;align-items:center;gap:.5rem;width:100%;min-height:44px;padding:0 .75rem;border:0;border-radius:10px;background:transparent;color:#ff8585;text-align:left;cursor:pointer}
+.cm-menu [role=menuitem]:hover,.cm-menu [role=menuitem]:focus-visible{background:rgb(255 255 255 / .08)}
+.cm-item--removing{overflow:hidden;transition:height .2s ease,opacity .2s ease}
+.cm-delete-toast{position:absolute;left:var(--pad,1.25rem);right:var(--pad,1.25rem);bottom:calc(54px + 38px + .5rem);z-index:25;display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.65rem .75rem .65rem 1rem;border:1px solid rgb(255 255 255 / .18);border-radius:14px;background:rgb(30 34 42 / .92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 8px 24px rgb(0 0 0 / .35)}
+.cm-delete-toast button{border:0;background:transparent;color:#fff;font-weight:700;cursor:pointer}
+.cm-delete-toast.is-error{color:#ff9a9a}
+.cm-empty{padding:2rem 0;color:rgba(255,255,255,.6);text-align:center}
+@media (prefers-reduced-motion:reduce){.cm-item--removing{transition:none}}
+@media (max-width:767px){.cm-more{opacity:0}.cm-menu{position:fixed;z-index:920}.cm-delete-toast{bottom:calc(72px + env(safe-area-inset-bottom) + .5rem)}}

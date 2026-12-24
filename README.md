@@ -74,6 +74,9 @@ npm.cmd run build
 
 Test mencakup profil, login case-insensitive, proteksi dashboard, otorisasi postingan, edit informasi, dan perubahan password. Database test menggunakan SQLite memory agar tidak mengubah database lokal.
 
+Komentar yang dihapus disimpan sebagai soft delete. Untuk pembersihan manual komentar
+yang lebih tua dari satu hari, jalankan php artisan comments:purge-deleted.
+
 ## Mengubah konten
 
 - Data awal akun dan informasi berada di `database/seeders/`.

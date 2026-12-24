@@ -609,6 +609,7 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
                     || !gesture.inList
                     || (delta > 0 && list.scrollTop <= 0);
                 gesture.mode = dragSheet ? 'sheet' : 'list';
+                window.cancelCommentLongPress?.();
                 if (dragSheet) {
                     panel.classList.add('is-dragging');
                     gesture.y0 = y;
@@ -617,6 +618,7 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
                 }
             }
             if (gesture.mode !== 'sheet') return;
+            window.cancelCommentLongPress?.();
             event.preventDefault();
             gesture.samples.push([performance.now(), y]);
             if (gesture.samples.length > 6) gesture.samples.shift();
@@ -735,6 +737,9 @@ document.querySelectorAll('.post-preview-dialog').forEach((dialog) => {
     };
 
     dialog.addEventListener('close', () => {
+        window.cancelCommentLongPress?.();
+        closeAllCommentMenus(false);
+        panel?.querySelector('.cm-delete-toast')?.remove();
         window.clearTimeout(closeTimer);
         dialog.classList.remove('is-visible', 'is-closing', 'comments-open');
         if (!window.matchMedia('(max-width: 767px)').matches) {
@@ -830,6 +835,282 @@ const observer = new IntersectionObserver(
     { threshold: 0.1 }
 );
 document.querySelectorAll('[data-stopmotion]').forEach((scene) => observer.observe(scene));
+
+// Shared comment deletion UI for the desktop modal and mobile sheet.
+let commentLongPress = null;
+const cancelCommentLongPress = () => {
+    if (commentLongPress) {
+        window.clearTimeout(commentLongPress.timer);
+        commentLongPress = null;
+    }
+};
+window.cancelCommentLongPress = cancelCommentLongPress;
+
+const commentPanelFor = (item) => item?.closest('.post-comments-panel');
+const commentCsrf = () => document.querySelector('meta[name="csrf-token"]')?.content || '';
+const commentCountFor = (panel, total) => {
+    panel?.querySelector('.comments-summary span')?.replaceChildren(String(total));
+    const dialog = panel?.closest('.post-preview-dialog');
+    const dialogId = dialog?.id || panel?.dataset.dialogId;
+    if (!dialogId) return;
+    document.querySelector('[data-post-comments="' + dialogId + '"] span')?.replaceChildren(String(total));
+};
+const commentEmptyState = (list) => {
+    if (!list) return;
+    let empty = list.querySelector('.cm-empty');
+    if (!list.querySelector('.cm-item')) {
+        if (!empty) {
+            empty = document.createElement('p');
+            empty.className = 'cm-empty';
+            empty.textContent = 'Belum ada komentar.';
+            list.append(empty);
+        }
+    } else {
+        empty?.remove();
+    }
+};
+const commentMenuClose = (menu, restoreFocus = true) => {
+    const trigger = menu?._trigger;
+    trigger?.closest('.cm-item')?.classList.remove('is-selected');
+    menu?.remove();
+    trigger?.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) trigger?.focus({ preventScroll: true });
+};
+const closeAllCommentMenus = (restoreFocus = false) => {
+    document.querySelectorAll('.cm-menu').forEach((menu) => commentMenuClose(menu, restoreFocus));
+};
+const commentToast = (panel, message, undo) => {
+    panel?.querySelector('.cm-delete-toast')?.remove();
+    if (!panel) return;
+    const toast = document.createElement('div');
+    toast.className = 'cm-delete-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    const text = document.createElement('span');
+    text.textContent = message;
+    toast.append(text);
+    if (undo) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = 'Urungkan';
+        button.addEventListener('click', undo, { once: true });
+        toast.append(button);
+    }
+    panel.append(toast);
+    return toast;
+};
+const commentUpdateReplyToggle = (panel, rootId, count) => {
+    if (!rootId) return;
+    const toggle = panel?.querySelector('.comment-toggle[aria-controls="replies-' + rootId + '"]');
+    const replies = panel?.querySelector('#replies-' + rootId);
+    if (!toggle) return;
+    if (!count) {
+        toggle.remove();
+        replies?.remove();
+        return;
+    }
+    toggle.querySelector('span:last-child').textContent = ' Lihat ' + count + ' balasan lainnya';
+};
+const clearReplyIfDeleted = (panel, ids) => {
+    const form = panel?.querySelector('.comment-form');
+    if (!form || !ids.some((id) => String(id) === String(form._replyTo?.rootId))) return;
+    form.querySelector('.reply-cancel')?.click();
+};
+const commentInsertRestored = (panel, html) => {
+    const list = panel?.querySelector('.post-comments-list');
+    if (!list || !html) return;
+    const holder = document.createElement('div');
+    holder.innerHTML = html.trim();
+    const root = holder.querySelector(':scope > .cm-item');
+    if (!root) return;
+    if (root.classList.contains('comment-item--reply')) {
+        const replies = list.querySelector('#replies-' + root.dataset.rootId);
+        if (replies) {
+            const beforeReply = [...replies.querySelectorAll(':scope > .cm-item')]
+                .find((item) => item.dataset.createdAt > root.dataset.createdAt);
+            replies.insertBefore(root, beforeReply || null);
+            replies.hidden = false;
+            commentEmptyState(list);
+            refreshRelativeTimes();
+        }
+        return;
+    }
+    const rootId = root.dataset.commentId;
+    const toggle = holder.querySelector(':scope > .comment-toggle[aria-controls="replies-' + rootId + '"]');
+    const replies = holder.querySelector(':scope > #replies-' + rootId);
+    if (list.querySelector('[data-comment-id="' + rootId + '"]')) return;
+    const before = [...list.querySelectorAll(':scope > .cm-item:not(.comment-item--reply)')]
+        .find((item) => item.dataset.createdAt > root.dataset.createdAt);
+    [root, toggle, replies].filter(Boolean).forEach((node) => before ? list.insertBefore(node, before) : list.append(node));
+    commentEmptyState(list);
+    refreshRelativeTimes();
+};
+const animateCommentRemoval = (nodes) => {
+    const targets = nodes.filter(Boolean);
+    targets.forEach((node) => {
+        node.classList.add('cm-item--removing');
+        if (!reducedMotion) {
+            node.style.height = String(node.offsetHeight) + 'px';
+            requestAnimationFrame(() => {
+                node.style.height = '0px';
+                node.style.opacity = '0';
+            });
+        }
+    });
+    window.setTimeout(() => targets.forEach((node) => node.remove()), reducedMotion ? 0 : 210);
+};
+const deleteComment = async (item, trigger) => {
+    const panel = commentPanelFor(item);
+    const list = panel?.querySelector('.post-comments-list');
+    const id = item.dataset.commentId;
+    const originalHtml = item.outerHTML;
+    const replyToggle = item.classList.contains('comment-item--reply')
+        ? null
+        : panel?.querySelector('.comment-toggle[aria-controls="replies-' + id + '"]');
+    const replyGroup = item.classList.contains('comment-item--reply')
+        ? null
+        : panel?.querySelector('#replies-' + id);
+    const originalToggleHtml = replyToggle?.outerHTML || '';
+    const originalGroupHtml = replyGroup?.outerHTML || '';
+    const originalNext = replyGroup?.nextElementSibling || replyToggle?.nextElementSibling || item.nextElementSibling;
+    closeAllCommentMenus(false);
+    animateCommentRemoval([item, replyToggle, replyGroup]);
+    try {
+        const response = await fetch('/comments/' + encodeURIComponent(id), {
+            method: 'DELETE',
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': commentCsrf() },
+        });
+        if (!response.ok) throw new Error(response.status === 403 ? 'Anda tidak berhak menghapus komentar ini.' : 'Komentar gagal dihapus.');
+        const data = await response.json();
+        animateCommentRemoval(data.removed_ids.map((removedId) => panel?.querySelector('[data-comment-id="' + removedId + '"]')).filter(Boolean));
+        window.setTimeout(() => commentEmptyState(list), reducedMotion ? 0 : 220);
+        replyToggle?.remove();
+        replyGroup?.remove();
+        clearReplyIfDeleted(panel, data.removed_ids);
+        commentUpdateReplyToggle(panel, data.parent_id, data.replies_left);
+        commentCountFor(panel, data.total);
+        commentEmptyState(list);
+        let undoDone = false;
+        const toast = commentToast(panel, 'Komentar dihapus', async () => {
+            if (undoDone) return;
+            undoDone = true;
+            try {
+                const restoreResponse = await fetch('/comments/' + encodeURIComponent(id) + '/restore', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': commentCsrf() },
+                    body: JSON.stringify({ undo_token: data.undo_token }),
+                });
+                if (!restoreResponse.ok) throw new Error('Urungkan sudah kedaluwarsa.');
+                const restored = await restoreResponse.json();
+                commentInsertRestored(panel, restored.html);
+                commentCountFor(panel, restored.total);
+                toast.remove();
+            } catch (error) {
+                toast.classList.add('is-error');
+                toast.querySelector('span').textContent = error.message;
+                toast.querySelector('button')?.remove();
+            }
+        });
+        window.setTimeout(() => toast?.remove(), data.undo_ttl * 1000);
+    } catch (error) {
+        if (list && !list.querySelector('[data-comment-id="' + id + '"]')) {
+            const holder = document.createElement('div');
+            holder.innerHTML = originalHtml + originalToggleHtml + originalGroupHtml;
+            [...holder.children].forEach((node) => list.insertBefore(
+                node,
+                originalNext && originalNext.parentElement === list ? originalNext : null,
+            ));
+        }
+        commentEmptyState(list);
+        commentToast(panel, error.message || 'Komentar gagal dihapus.');
+        window.setTimeout(() => panel?.querySelector('.cm-delete-toast')?.remove(), 2500);
+    }
+    trigger?.focus({ preventScroll: true });
+};
+const openCommentMenu = (item, trigger) => {
+    if (!item?.dataset.canDelete || !trigger) return;
+    const currentMenu = document.querySelector('.cm-menu');
+    if (currentMenu?._trigger === trigger) {
+        commentMenuClose(currentMenu, true);
+        return;
+    }
+    closeAllCommentMenus(false);
+    item.classList.add('is-selected');
+    const menu = document.createElement('div');
+    menu.className = 'cm-menu';
+    menu.setAttribute('role', 'menu');
+    const deleteButton = document.createElement('button');
+    deleteButton.type = 'button';
+    deleteButton.setAttribute('role', 'menuitem');
+    deleteButton.innerHTML = '<span aria-hidden="true">🗑</span><span>Hapus</span>';
+    menu.append(deleteButton);
+    menu._trigger = trigger;
+    const menuHost = window.matchMedia('(max-width: 767px)').matches
+        ? document.body
+        : item.closest('.post-comments-panel');
+    menuHost?.append(menu);
+    const rect = trigger.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    const panelRect = item.closest('.post-comments-panel').getBoundingClientRect();
+    const listRect = item.closest('.post-comments-panel').querySelector('.post-comments-list')?.getBoundingClientRect() || panelRect;
+    const left = Math.min(Math.max(panelRect.left + 8, rect.right - menuRect.width), panelRect.right - menuRect.width - 8);
+    const below = rect.bottom + 4;
+    const above = rect.top - menuRect.height - 4;
+    const top = below + menuRect.height <= listRect.bottom - 8
+        ? below
+        : Math.max(listRect.top + 8, above);
+    menu.style.position = 'fixed';
+    menu.style.left = Math.max(8, left) + 'px';
+    menu.style.top = Math.max(8, top) + 'px';
+    trigger.setAttribute('aria-expanded', 'true');
+    deleteButton.addEventListener('click', () => deleteComment(item, trigger), { once: true });
+    deleteButton.focus();
+};
+
+document.addEventListener('touchstart', (event) => {
+    const item = event.target.closest('.cm-item[data-can-delete]');
+    if (!item || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    cancelCommentLongPress();
+    commentLongPress = {
+        item,
+        x: touch.clientX,
+        y: touch.clientY,
+        timer: window.setTimeout(() => {
+            navigator.vibrate?.(10);
+            openCommentMenu(item, item.querySelector('.cm-more'));
+            commentLongPress = null;
+        }, 500),
+    };
+}, { passive: true });
+document.addEventListener('touchmove', (event) => {
+    if (!commentLongPress || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    if (Math.hypot(touch.clientX - commentLongPress.x, touch.clientY - commentLongPress.y) > 8) cancelCommentLongPress();
+}, { passive: true });
+['touchend', 'touchcancel'].forEach((name) => document.addEventListener(name, cancelCommentLongPress, { passive: true }));
+document.addEventListener('contextmenu', (event) => {
+    if (event.target.closest('.cm-item')) event.preventDefault();
+});
+document.addEventListener('click', (event) => {
+    const trigger = event.target.closest('.cm-more');
+    if (trigger) {
+        event.preventDefault();
+        event.stopPropagation();
+        openCommentMenu(trigger.closest('.cm-item'), trigger);
+        return;
+    }
+    if (!event.target.closest('.cm-menu')) closeAllCommentMenus(true);
+});
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeAllCommentMenus(true);
+});
+document.querySelectorAll('.post-comments-list').forEach((list) => {
+    list.addEventListener('scroll', () => closeAllCommentMenus(true), { passive: true });
+    commentEmptyState(list);
+});
 
 document.querySelectorAll('form[enctype="multipart/form-data"]').forEach((form) => {
     const input = form.querySelector('input[type="file"]');

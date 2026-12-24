@@ -3,7 +3,7 @@
     $parts = preg_split('/(@[A-Za-z0-9_]+)/', $comment->body, -1, PREG_SPLIT_DELIM_CAPTURE);
     $rootId = $comment->parent_id ?: $comment->id;
 @endphp
-<article class="comment-item {{ ($isReply ?? false) ? 'comment-item--reply' : '' }}" data-comment-id="{{ $comment->id }}" data-root-id="{{ $rootId }}" data-nick="{{ $comment->member->nickname }}">
+<article class="comment-item cm-item {{ ($isReply ?? false) ? 'comment-item--reply' : '' }}" data-comment-id="{{ $comment->id }}" data-root-id="{{ $rootId }}" data-nick="{{ $comment->member->nickname }}" data-created-at="{{ $comment->created_at->toIso8601String() }}" @can('delete', $comment) data-can-delete="true" @endcan>
     <a class="comment-user-link" href="{{ route('profile', $comment->member->nickname) }}"><x-avatar :member="$comment->member" class="comment-avatar" /></a>
     <div class="comment-content">
         <p>
@@ -16,6 +16,9 @@
                 @endif
             @endforeach
         </p>
+        @can('delete', $comment)
+            <button type="button" class="cm-more" aria-label="Opsi komentar" aria-haspopup="menu" aria-expanded="false">⋯</button>
+        @endcan
         <div class="comment-meta"><x-relative-time :datetime="$comment->created_at" class="comment-time" /> <button type="button" class="comment-reply" aria-label="Balas komentar {{ $comment->member->nickname }}">Balas</button></div>
     </div>
 </article>

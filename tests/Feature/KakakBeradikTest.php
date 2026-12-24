@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Graduate;
+use App\Models\Comment;
 use App\Models\Member;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -15,6 +17,80 @@ class KakakBeradikTest extends TestCase
     private function member(string $nickname = 'jela'): Member
     {
         return Member::create(['nickname' => $nickname, 'full_name' => ucfirst($nickname).' Test', 'password' => Hash::make('test-password')]);
+    }
+
+    private function makePost(Member $member): \App\Models\Post
+    {
+        return $member->posts()->create(['image_path' => 'x.webp', 'caption' => null]);
+    }
+
+    public function test_comment_author_and_post_owner_can_delete_but_others_and_guests_cannot(): void
+    {
+        $owner = $this->member();
+        $author = $this->member('lene');
+        $other = $this->member('willi');
+        $post = $this->makePost($owner);
+        $comment = $post->comments()->create(['member_id' => $author->id, 'body' => 'Komentar']);
+
+        $this->deleteJson('/comments/'.$comment->id)->assertUnauthorized();
+        $this->actingAs($other)->deleteJson('/comments/'.$comment->id)->assertForbidden();
+        $this->actingAs($author)->deleteJson('/comments/'.$comment->id)->assertOk();
+        $comment->restore();
+        $this->actingAs($owner)->deleteJson('/comments/'.$comment->id)->assertOk();
+    }
+
+    public function test_deleting_root_deletes_replies_with_one_timestamp_and_reply_delete_keeps_parent(): void
+    {
+        $member = $this->member();
+        $post = $this->makePost($member);
+        $root = $post->comments()->create(['member_id' => $member->id, 'body' => 'Root']);
+        $reply = $post->comments()->create(['member_id' => $member->id, 'parent_id' => $root->id, 'body' => 'Reply']);
+
+        $this->actingAs($member)->deleteJson('/comments/'.$reply->id)
+            ->assertJsonPath('parent_id', $root->id);
+        $this->assertSoftDeleted('comments', ['id' => $reply->id]);
+        $this->assertDatabaseHas('comments', ['id' => $root->id, 'deleted_at' => null]);
+
+        $reply->restore();
+        $response = $this->actingAs($member)->deleteJson('/comments/'.$root->id)->assertOk();
+        $this->assertNotNull(Comment::withTrashed()->find($root->id)->deleted_at);
+        $this->assertSame(
+            Comment::withTrashed()->find($root->id)->deleted_at->toIso8601String(),
+            Comment::withTrashed()->find($reply->id)->deleted_at->toIso8601String()
+        );
+        $this->assertSame(0, $response->json('total'));
+    }
+
+    public function test_deleted_comments_are_omitted_from_counts_and_listing(): void
+    {
+        $member = $this->member();
+        $post = $this->makePost($member);
+        $comment = $post->comments()->create(['member_id' => $member->id, 'body' => 'Hilang']);
+        $this->actingAs($member)->deleteJson('/comments/'.$comment->id)->assertOk();
+
+        $this->assertSame(0, $post->fresh()->comments()->count());
+        $this->get('/')->assertDontSee('Hilang');
+    }
+
+    public function test_restore_within_ten_seconds_restores_root_and_replies_but_expired_or_unauthorized_restore_is_rejected(): void
+    {
+        $owner = $this->member();
+        $author = $this->member('lene');
+        $other = $this->member('willi');
+        $post = $this->makePost($owner);
+        $root = $post->comments()->create(['member_id' => $author->id, 'body' => 'Root']);
+        $reply = $post->comments()->create(['member_id' => $author->id, 'parent_id' => $root->id, 'body' => 'Reply']);
+
+        $deleted = $this->actingAs($owner)->deleteJson('/comments/'.$root->id)->assertOk();
+        $this->actingAs($other)->postJson('/comments/'.$root->id.'/restore')->assertForbidden();
+        $this->actingAs($owner)->postJson('/comments/'.$root->id.'/restore')->assertOk()->assertSee('Root');
+        $this->assertDatabaseHas('comments', ['id' => $root->id, 'deleted_at' => null]);
+        $this->assertDatabaseHas('comments', ['id' => $reply->id, 'deleted_at' => null]);
+
+        $this->actingAs($owner)->deleteJson('/comments/'.$root->id)->assertOk();
+        Comment::withTrashed()->whereKey([$root->id, $reply->id])->update(['deleted_at' => Carbon::now()->subSeconds(11)]);
+        $this->actingAs($owner)->postJson('/comments/'.$root->id.'/restore')->assertStatus(410);
+        $this->assertNotEmpty($deleted->json('undo_token'));
     }
 
     public function test_public_profile_hides_empty_facts(): void
