@@ -45,7 +45,7 @@ Untuk Supabase Storage, buat bucket publik bernama pilihan sendiri, lalu isi end
 
 Migration membuat tabel `members`, `member_facts`, `posts`, dan tabel cache Laravel. Pada PostgreSQL migration mengaktifkan RLS untuk tabel aplikasi dan cache. Laravel terhubung dengan role server yang sesuai.
 
-Upload divalidasi ulang oleh Laravel. Browser lebih dulu mengecilkan foto menjadi WebP—maksimum 800px untuk foto profil dan 1600px untuk postingan—dengan batas 5MB untuk foto profil dan postingan.
+Upload divalidasi ulang oleh Laravel. Format yang didukung termasuk JPEG, PNG, WebP, HEIC, dan HEIF. Browser lebih dulu mengecilkan foto menjadi WebP—maksimum 800px untuk foto profil dan 1600px untuk postingan—dengan batas 5MB untuk foto profil dan postingan.
 
 ## Deploy Vercel
 

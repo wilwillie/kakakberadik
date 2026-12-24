@@ -31,14 +31,13 @@ class DashboardController extends Controller
             $key => [
                 $required ? 'required' : 'nullable',
                 'file',
-                'image',
-                'mimes:jpeg,jpg,png,webp',
+                'mimes:jpeg,jpg,png,webp,heic,heif',
                 "max:$max",
             ],
         ], [
             "$key.required" => 'Gambar wajib dipilih.',
             "$key.image" => 'File harus berupa gambar.',
-            "$key.mimes" => 'Format gambar harus JPEG, PNG, atau WebP.',
+            "$key.mimes" => 'Format gambar harus JPEG, PNG, WebP, HEIC, atau HEIF.',
             "$key.max" => 'Ukuran gambar maksimal 5 MB.',
             "$key.uploaded" => 'Gambar gagal diunggah. Coba lagi.',
         ]);

@@ -32,7 +32,7 @@
                     <input
                         type="file"
                         name="image"
-                        accept="image/jpeg,image/png,image/webp"
+                        accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
                         required
                     >
                 </label>
@@ -124,7 +124,7 @@
                                     <input
                                         type="file"
                                         name="image"
-                                        accept="image/jpeg,image/png,image/webp"
+                                        accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
                                     >
                                 </label>
 
