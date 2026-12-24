@@ -47,9 +47,23 @@ class DashboardController extends Controller
         }
 
         $file = $request->file($key);
-        $name = 'members/'.auth()->id().'/'.Str::uuid().'.'.$file->extension();
+        $extension = strtolower($file->extension());
+        $name = 'members/'.auth()->id().'/'.Str::uuid().'.'.$extension;
+        $mime = $file->getMimeType();
+        if (in_array($extension, ['heic', 'heif'], true)) {
+            $mime = 'image/'.$extension;
+        }
+
         try {
-            $stored = Storage::disk('media')->put($name, file_get_contents($file->getRealPath()), 'public');
+            $contents = file_get_contents($file->getRealPath());
+            if ($contents === false) {
+                throw new \RuntimeException('Unable to read uploaded image.');
+            }
+
+            $stored = Storage::disk('media')->put($name, $contents, [
+                'visibility' => 'public',
+                'ContentType' => $mime,
+            ]);
         } catch (\Throwable $exception) {
             report($exception);
             throw ValidationException::withMessages([$key => 'Gambar gagal diunggah. Coba lagi.']);
