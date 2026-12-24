@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class DashboardController extends Controller
 {
@@ -34,7 +35,13 @@ class DashboardController extends Controller
                 'mimes:jpeg,jpg,png,webp',
                 "max:$max",
             ],
-        ], ["$key.image" => 'File harus berupa gambar.']);
+        ], [
+            "$key.required" => 'Gambar wajib dipilih.',
+            "$key.image" => 'File harus berupa gambar.',
+            "$key.mimes" => 'Format gambar harus JPEG, PNG, atau WebP.',
+            "$key.max" => 'Ukuran gambar maksimal 5 MB.',
+            "$key.uploaded" => 'Gambar gagal diunggah. Coba lagi.',
+        ]);
 
         if (! $request->hasFile($key)) {
             return null;
@@ -42,7 +49,16 @@ class DashboardController extends Controller
 
         $file = $request->file($key);
         $name = 'members/'.auth()->id().'/'.Str::uuid().'.'.$file->extension();
-        Storage::disk('media')->put($name, file_get_contents($file->getRealPath()), 'public');
+        try {
+            $stored = Storage::disk('media')->put($name, file_get_contents($file->getRealPath()), 'public');
+        } catch (\Throwable $exception) {
+            report($exception);
+            throw ValidationException::withMessages([$key => 'Gambar gagal diunggah. Coba lagi.']);
+        }
+
+        if (! $stored) {
+            throw ValidationException::withMessages([$key => 'Gambar gagal diunggah. Coba lagi.']);
+        }
 
         return $name;
     }
