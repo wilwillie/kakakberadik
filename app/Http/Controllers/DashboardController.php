@@ -50,7 +50,7 @@ class DashboardController extends Controller
     public function photo(Request $request)
     {
         $member = auth()->user();
-        $path = $this->image($request, 'photo', 2048);
+        $path = $this->image($request, 'photo', 5120);
         if ($member->photo_path) {
             Storage::disk('media')->delete($member->photo_path);
         }$member->update(['photo_path' => $path]);
@@ -108,7 +108,7 @@ class DashboardController extends Controller
     public function post(Request $request)
     {
         $data = $request->validate(['caption' => 'nullable|string|max:280']);
-        $data['image_path'] = $this->image($request, 'image', 2048);
+        $data['image_path'] = $this->image($request, 'image', 5120);
         auth()->user()->posts()->create($data);
 
         return back()->with('success', 'Postingan diunggah.')
@@ -120,7 +120,7 @@ class DashboardController extends Controller
         abort_unless($post->member_id === auth()->id(), 403);
 
         $data = $request->validate(['caption' => 'nullable|string|max:280']);
-        $newImage = $this->image($request, 'image', 2048, false);
+        $newImage = $this->image($request, 'image', 5120, false);
 
         if ($newImage) {
             Storage::disk('media')->delete($post->image_path);

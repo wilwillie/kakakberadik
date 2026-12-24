@@ -1133,7 +1133,8 @@ document.querySelectorAll('form[enctype="multipart/form-data"]').forEach((form) 
             canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
             const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82));
 
-            if (blob && blob.size <= 2 * 1024 * 1024) {
+            const maxUploadBytes = 5 * 1024 * 1024;
+            if (blob && blob.size <= maxUploadBytes) {
                 const transfer = new DataTransfer();
                 transfer.items.add(new File([blob], `${input.name}.webp`, { type: 'image/webp' }));
                 input.files = transfer.files;
