@@ -47,6 +47,8 @@ Migration membuat tabel `members`, `member_facts`, `posts`, dan tabel cache Lara
 
 Upload divalidasi ulang oleh Laravel. Format yang didukung termasuk JPEG, PNG, WebP, HEIC, dan HEIF. Browser lebih dulu mengecilkan foto menjadi WebP—maksimum 800px untuk foto profil dan 1600px untuk postingan—dengan batas 5MB untuk foto profil dan postingan.
 
+Runtime production mengizinkan request multipart hingga 12MB dan file upload hingga 10MB; Laravel tetap membatasi setiap gambar pada 5MB.
+
 ## Deploy Vercel
 
 1. Buat repository GitHub **privat**, lalu push source tanpa `.env`, `doc_kakakberadik/`, atau file prompt.

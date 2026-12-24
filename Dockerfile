@@ -13,6 +13,7 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-scripts
 COPY . .
+COPY docker/php-upload.ini /usr/local/etc/php/conf.d/php-upload.ini
 COPY --from=frontend /app/public/build public/build
 RUN composer dump-autoload --optimize
 RUN php artisan event:cache && php artisan view:cache
