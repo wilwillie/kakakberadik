@@ -857,16 +857,17 @@ const commentCountFor = (panel, total) => {
 };
 const commentEmptyState = (list) => {
     if (!list) return;
-    let empty = list.querySelector('.cm-empty');
+    let empty = list.querySelector('.cm-empty')
+        || [...list.children].find((child) => child.textContent.trim() === 'Belum ada komentar.');
     if (!list.querySelector('.cm-item')) {
         if (!empty) {
             empty = document.createElement('p');
-            empty.className = 'cm-empty';
             empty.textContent = 'Belum ada komentar.';
             list.append(empty);
         }
+        empty.classList.add('cm-empty');
     } else {
-        empty?.remove();
+        list.querySelectorAll('.cm-empty').forEach((node) => node.remove());
     }
 };
 const commentMenuClose = (menu, restoreFocus = true) => {
