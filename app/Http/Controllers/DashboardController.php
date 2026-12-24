@@ -27,13 +27,23 @@ class DashboardController extends Controller
 
     private function image(Request $request, string $key, int $max, bool $required = true)
     {
+        $uploadedFile = $request->file($key);
+        $clientExtension = strtolower($uploadedFile?->getClientOriginalExtension() ?? '');
+        $rules = [
+            $required ? 'required' : 'nullable',
+            'file',
+            "max:$max",
+        ];
+
+        // PHP's fileinfo does not reliably identify HEIC/HEIF on every server.
+        // The bucket still restricts accepted MIME types, while other formats
+        // continue to use Laravel's content-based MIME validation.
+        if (! in_array($clientExtension, ['heic', 'heif'], true)) {
+            $rules[] = 'mimes:jpeg,jpg,png,webp';
+        }
+
         $request->validate([
-            $key => [
-                $required ? 'required' : 'nullable',
-                'file',
-                'mimes:jpeg,jpg,png,webp,heic,heif',
-                "max:$max",
-            ],
+            $key => $rules,
         ], [
             "$key.required" => 'Gambar wajib dipilih.',
             "$key.image" => 'File harus berupa gambar.',
@@ -47,7 +57,7 @@ class DashboardController extends Controller
         }
 
         $file = $request->file($key);
-        $extension = strtolower($file->extension());
+        $extension = strtolower($file->getClientOriginalExtension() ?: $file->extension());
         $name = 'members/'.auth()->id().'/'.Str::uuid().'.'.$extension;
         $mime = $file->getMimeType();
         if (in_array($extension, ['heic', 'heif'], true)) {
