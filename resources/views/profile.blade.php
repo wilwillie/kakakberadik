@@ -45,7 +45,7 @@
                             class="latest-post-trigger"
                             type="button"
                             data-post-preview="profile-post-preview-{{ $post->id }}"
-                            data-post-url="{{ route('post.show', $post) }}"
+                            data-post-url="{{ route('post.show', [$post, 'from' => 'profile', 'nickname' => $member->nickname]) }}"
                             aria-label="Buka postingan"
                         >
                             <img

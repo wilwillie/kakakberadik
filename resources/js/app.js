@@ -1164,3 +1164,264 @@ document.querySelectorAll('input[type="file"][name="photo"]').forEach((input) =>
     });
 });
 
+// Managed post gallery interactions. Kept scoped so comments and other pages are untouched.
+document.querySelectorAll('.posts-page').forEach((page) => {
+    const closePostMenus = (restoreFocus = false) => {
+        document.querySelectorAll('.tile-menu:not([hidden])').forEach((menu) => {
+            const trigger = menu._trigger || menu.previousElementSibling;
+            menu.hidden = true;
+            trigger?.setAttribute('aria-expanded', 'false');
+            if (restoreFocus) trigger?.focus({ preventScroll: true });
+            if (menu._originalParent) {
+                menu._originalParent.insertBefore(menu, menu._originalNextSibling);
+                menu._originalParent = null;
+                menu._originalNextSibling = null;
+                menu.style.cssText = '';
+            }
+        });
+    };
+    const openPostDialog = (dialogId) => {
+        const dialog = document.getElementById(dialogId);
+        if (!dialog) return;
+        closePostMenus(false);
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+        else dialog.setAttribute('open', '');
+        dialog.querySelector('input, textarea')?.focus({ preventScroll: true });
+    };
+    const closePostDialog = (dialog) => {
+        if (dialog?.open) dialog.close();
+        else dialog?.removeAttribute('open');
+    };
+    const postDialogs = [...document.querySelectorAll('.post-manage-dialog, .post-delete-dialog')];
+    const resetPostDialogs = () => postDialogs.forEach((dialog) => closePostDialog(dialog));
+    resetPostDialogs();
+    window.addEventListener('pageshow', resetPostDialogs);
+    postDialogs.forEach((dialog) => {
+        dialog.querySelector('[data-post-dialog-close]')?.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            closePostDialog(dialog);
+        });
+        dialog.addEventListener('click', (event) => {
+            if (event.target === dialog) closePostDialog(dialog);
+        });
+        dialog.addEventListener('cancel', () => closePostDialog(dialog));
+    });
+    const showImagePreview = (input, file) => {
+        const zone = input.closest('.upload-zone');
+        const preview = zone?.querySelector('.upload-preview');
+        const placeholder = zone?.querySelector('.upload-placeholder');
+        const change = zone?.querySelector('.upload-change');
+        if (!zone || !preview || !file) return;
+        if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+        const url = URL.createObjectURL(file);
+        preview.dataset.objectUrl = url;
+        preview.src = url;
+        preview.hidden = false;
+        if (placeholder) placeholder.hidden = true;
+        if (change) change.hidden = false;
+    };
+    const setDroppedFile = (input, file) => {
+        if (!file) return;
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+        input.files = transfer.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    page.addEventListener('click', (event) => {
+        const more = event.target.closest('.tile-more');
+        if (more) {
+            event.preventDefault();
+            event.stopPropagation();
+            const menu = more.nextElementSibling;
+            const isOpen = menu && !menu.hidden;
+            closePostMenus(false);
+            if (menu) {
+                menu.hidden = isOpen;
+                more.setAttribute('aria-expanded', String(!isOpen));
+                if (!isOpen && window.matchMedia('(max-width: 767px)').matches) {
+                    menu._trigger = more;
+                    menu._originalParent = more.closest('.tile');
+                    menu._originalNextSibling = menu.nextSibling;
+                    document.body.append(menu);
+                    menu.hidden = false;
+                    menu.style.position = 'fixed';
+                    menu.style.zIndex = '920';
+                    const triggerRect = more.getBoundingClientRect();
+                    const menuRect = menu.getBoundingClientRect();
+                    const left = Math.max(8, Math.min(window.innerWidth - menuRect.width - 8, triggerRect.right - menuRect.width));
+                    const below = triggerRect.bottom + 6;
+                    const top = below + menuRect.height <= window.innerHeight - 8
+                        ? below
+                        : Math.max(8, triggerRect.top - menuRect.height - 6);
+                    menu.style.left = left + 'px';
+                    menu.style.top = top + 'px';
+                }
+                if (!isOpen) menu.querySelector('[role="menuitem"]')?.focus();
+            }
+            return;
+        }
+
+        if (event.target.closest('.tile-comment-link')) return;
+        const mobileTile = event.target.closest('[data-post-tile]');
+        if (mobileTile
+            && window.matchMedia('(max-width: 767px)').matches
+            && mobileTile.dataset.postUrl
+            && !event.target.closest('.tile-more, .tile-menu')) {
+            event.preventDefault();
+            event.stopPropagation();
+            window.location.assign(mobileTile.dataset.postUrl);
+            return;
+        }
+
+        const deleteTrigger = event.target.closest('[data-post-delete-dialog]');
+        if (deleteTrigger) {
+            event.preventDefault();
+            event.stopPropagation();
+            closePostMenus(false);
+            openPostDialog(deleteTrigger.dataset.postDeleteDialog);
+            return;
+        }
+
+        const dialogTrigger = event.target.closest('[data-post-dialog-open]');
+        if (dialogTrigger) {
+            event.preventDefault();
+            event.stopPropagation();
+            openPostDialog(dialogTrigger.dataset.postDialogOpen);
+            return;
+        }
+
+        if (event.target.closest('.tile-menu')) return;
+
+        const tile = event.target.closest('[data-post-tile]');
+        if (tile) {
+            if (window.matchMedia('(max-width: 767px)').matches && tile.dataset.postUrl) {
+                window.location.assign(tile.dataset.postUrl);
+            } else {
+                openPostDialog(tile.dataset.postDialogOpen);
+            }
+        }
+    });
+
+    page.addEventListener('keydown', (event) => {
+        if (!['Enter', ' '].includes(event.key)) return;
+        const tile = event.target.closest('[data-post-tile]');
+        if (!tile || event.target.closest('button, a, form')) return;
+        event.preventDefault();
+        if (window.matchMedia('(max-width: 767px)').matches && tile.dataset.postUrl) {
+            window.location.assign(tile.dataset.postUrl);
+        } else {
+            openPostDialog(tile.dataset.postDialogOpen);
+        }
+    });
+
+    document.addEventListener('click', (event) => {
+        const close = event.target.closest('.post-manage-dialog [data-post-dialog-close], .post-delete-dialog [data-post-dialog-close]');
+        if (close) {
+            closePostDialog(close.closest('dialog'));
+            return;
+        }
+        const dialog = event.target.closest('dialog.post-manage-dialog, dialog.post-delete-dialog');
+        if (dialog && event.target === dialog) closePostDialog(dialog);
+        if (!event.target.closest('.tile') && !event.target.closest('.tile-menu')) closePostMenus(true);
+    });
+    document.addEventListener('click', (event) => {
+        if (!page.contains(event.target)) {
+            const menuDialogTrigger = event.target.closest('.tile-menu [data-post-dialog-open]');
+            if (menuDialogTrigger) {
+                event.preventDefault();
+                closePostMenus(false);
+                openPostDialog(menuDialogTrigger.dataset.postDialogOpen);
+                return;
+            }
+            const menuDeleteTrigger = event.target.closest('.tile-menu [data-post-delete-dialog]');
+            if (menuDeleteTrigger) {
+                event.preventDefault();
+                closePostMenus(false);
+                openPostDialog(menuDeleteTrigger.dataset.postDeleteDialog);
+                return;
+            }
+        }
+        if (!page.contains(event.target)) closePostMenus(true);
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closePostMenus(true);
+    });
+    window.addEventListener('scroll', () => {
+        if (window.matchMedia('(max-width: 767px)').matches) closePostMenus(true);
+    }, { passive: true });
+
+    document.querySelectorAll('.post-manage-dialog [data-post-image-input]').forEach((input) => {
+        input.addEventListener('change', () => showImagePreview(input, input.files?.[0]));
+        const zone = input.closest('.upload-zone');
+        zone?.addEventListener('dragover', (event) => {
+            event.preventDefault();
+            zone.classList.add('drag-over');
+        });
+        zone?.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+        zone?.addEventListener('drop', (event) => {
+            event.preventDefault();
+            zone.classList.remove('drag-over');
+            setDroppedFile(input, event.dataTransfer?.files?.[0]);
+        });
+    });
+});
+
+const postWithCommentsOpen = document.querySelector('.mobile-post-feed-page[data-open-comments="true"]');
+if (postWithCommentsOpen) {
+    const selectedPost = postWithCommentsOpen.dataset.selectedPost;
+    window.requestAnimationFrame(() => {
+        document.querySelector('#single-post-' + selectedPost + ' [data-post-comments]')?.click();
+    });
+}
+
+document.querySelectorAll('.single-post-page').forEach((page) => {
+    const closeOwnerDialogs = (dialog) => {
+        if (dialog?.open) dialog.close();
+        else dialog?.removeAttribute('open');
+    };
+    page.addEventListener('click', (event) => {
+        const more = event.target.closest('.single-post-more');
+        if (more) {
+            event.preventDefault();
+            event.stopPropagation();
+            const menu = more.nextElementSibling;
+            const open = menu && !menu.hidden;
+            page.querySelectorAll('.single-post-more-menu:not([hidden])').forEach((other) => {
+                other.hidden = true;
+                other.previousElementSibling?.setAttribute('aria-expanded', 'false');
+            });
+            if (menu) {
+                menu.hidden = open;
+                more.setAttribute('aria-expanded', String(!open));
+            }
+            return;
+        }
+        const edit = event.target.closest('[data-post-owner-edit]');
+        const remove = event.target.closest('[data-post-owner-delete]');
+        if (edit || remove) {
+            event.preventDefault();
+            page.querySelectorAll('.single-post-more-menu').forEach((menu) => menu.hidden = true);
+            closeOwnerDialogs(document.getElementById((edit || remove).dataset.postOwnerEdit || (edit || remove).dataset.postOwnerDelete));
+            const dialog = document.getElementById((edit || remove).dataset.postOwnerEdit || (edit || remove).dataset.postOwnerDelete);
+            if (dialog?.showModal) dialog.showModal();
+            else dialog?.setAttribute('open', '');
+            return;
+        }
+        const close = event.target.closest('[data-owner-dialog-close]');
+        if (close) {
+            closeOwnerDialogs(close.closest('dialog'));
+            return;
+        }
+        const dialog = event.target.closest('dialog.post-owner-action-dialog, dialog.post-delete-dialog');
+        if (dialog && event.target === dialog) closeOwnerDialogs(dialog);
+        if (!event.target.closest('.single-post-more-menu')) {
+            page.querySelectorAll('.single-post-more-menu:not([hidden])').forEach((menu) => {
+                menu.hidden = true;
+                menu.previousElementSibling?.setAttribute('aria-expanded', 'false');
+            });
+        }
+    });
+});
+

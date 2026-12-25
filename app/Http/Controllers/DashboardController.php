@@ -21,7 +21,13 @@ class DashboardController extends Controller
     {
         return view('dashboard.posts', [
             'member' => auth()->user(),
-            'posts' => auth()->user()->posts,
+            'posts' => auth()->user()->posts()
+                ->withCount('comments')
+                ->with(['rootComments.member', 'rootComments.replies.member'])
+                ->get(),
+            'validNicknames' => \App\Models\Member::pluck('nickname')
+                ->map(fn ($value) => strtolower($value))
+                ->all(),
         ]);
     }
 
@@ -158,13 +164,6 @@ class DashboardController extends Controller
         abort_unless($post->member_id === auth()->id(), 403);
 
         $data = $request->validate(['caption' => 'nullable|string|max:280']);
-        $newImage = $this->image($request, 'image', 5120, false);
-
-        if ($newImage) {
-            Storage::disk('media')->delete($post->image_path);
-            $data['image_path'] = $newImage;
-        }
-
         $post->update($data);
 
         return back()->with('success', 'Postingan berhasil diperbarui.')
@@ -177,7 +176,13 @@ class DashboardController extends Controller
         Storage::disk('media')->delete($post->image_path);
         $post->delete();
 
-        return back()->with('success', 'Postingan dihapus.')
+        $redirect = request('return_to') === 'dashboard'
+            ? redirect()->route('dashboard.posts')
+            : (request('return_to') === 'profile' && request('nickname')
+                ? redirect()->route('profile', request('nickname'))
+                : back());
+
+        return $redirect->with('success', 'Postingan dihapus.')
             ->with('success_action', 'post-upload');
     }
 
