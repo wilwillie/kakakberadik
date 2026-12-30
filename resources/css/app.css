@@ -510,6 +510,59 @@ body{background:transparent}body:before{content:"";position:fixed;inset:0;z-inde
     .cm-sheet>.post-owner-header,.cm-sheet>.post-comments-heading,.cm-sheet>.comments-footer{flex:0 0 auto!important}
     .cm-sheet>.comments-footer .comment-form,.cm-sheet>.comments-footer .comment-login-note{position:static!important;transform:none!important}
 }
+
+/* Keep the comment sheet and its dialog in the same mode on small tablets.
+   The interaction code uses 767px as its mobile cutoff, so the dialog needs
+   the mobile viewport rules here as well (the general mobile layout remains
+   at 650px). */
+@media (min-width:651px) and (max-width:767px){
+    dialog.post-preview-dialog{
+        position:fixed!important;
+        inset:0!important;
+        width:100vw!important;
+        height:100dvh!important;
+        max-width:none!important;
+        max-height:none!important;
+        margin:0!important;
+        padding:0!important;
+        border:0!important;
+        border-radius:0!important;
+        background:transparent!important;
+        overflow:hidden!important;
+    }
+    dialog.post-preview-dialog::backdrop{background:transparent!important}
+    dialog.post-preview-dialog .post-preview-shell{
+        display:flex!important;
+        flex-direction:column!important;
+        width:100vw!important;
+        height:100%!important;
+        overflow:hidden!important;
+    }
+    dialog.post-preview-dialog .post-preview-shell>img{display:none!important}
+    dialog.post-preview-dialog .post-comments-panel{
+        position:absolute!important;
+        left:0!important;
+        right:0!important;
+        bottom:0!important;
+        width:100vw!important;
+        height:72%!important;
+        min-height:0!important;
+        border-radius:24px 24px 0 0!important;
+        background:#171a1e!important;
+        overflow:hidden!important;
+    }
+    dialog.post-preview-dialog.keyboard-open{
+        top:0!important;
+        height:100dvh!important;
+    }
+    dialog.post-preview-dialog.keyboard-open .post-comments-panel{
+        position:fixed!important;
+        inset:0!important;
+        width:100vw!important;
+        height:100dvh!important;
+        border-radius:24px 24px 0 0!important;
+    }
+}
 /* Comment delete actions */
 .cm-item{position:relative;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .cm-item.is-selected{background:rgb(255 255 255 / .06);border-radius:12px}
